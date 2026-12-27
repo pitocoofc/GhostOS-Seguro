@@ -706,32 +706,32 @@ body.game-fullscreen #status-bar, body.game-fullscreen #taskbar, body.game-fulls
     <div class="recents-container" id="recents-list">
         
         <div class="app-card" onclick="openAppAndCloseRecents('Tradução', 'config.html')">
-            <div class="app-icon-box">⚙️</div><span>Tradução</span>
+            <div class="app-icon-box"><img src="icons/apps/traducao.svg" alt="Tradução"></div><span>Tradução</span>
         </div>
 
         <div class="app-card" onclick="openAppAndCloseRecents('Emulador', 'emulador.html')">
-            <div class="app-icon-box">💾</div><span>Emulador</span>
+            <div class="app-icon-box"><img src="icons/apps/emulador.svg" alt="Emulador"></div><span>Emulador</span>
         </div>
 
         <div class="app-card" onclick="openAppAndCloseRecents('Extra', 'extra.html')">
-            <div class="app-icon-box">📁</div><span>Extra</span>
+            <div class="app-icon-box"><img src="icons/apps/extra.svg" alt="Extra"></div><span>Extra</span>
         </div>
 
 
         <div class="app-card" onclick="openAppAndCloseRecents('Linux', 'Subsistemas/linux.html')">
-            <div class="app-icon-box">📟</div><span>Linux</span>
+            <div class="app-icon-box"><img src="icons/apps/linux.svg" alt="Linux"></div><span>Linux</span>
         </div>
         
         <div class="app-card" onclick="openAppAndCloseRecents('Terminal', 'terminal.html')">
-            <div class="app-icon-box">📟</div><span>Terminal</span>
+            <div class="app-icon-box"><img src="icons/apps/terminal.svg" alt="Terminal"></div><span>Terminal</span>
         </div>
 
         <div class="app-card" onclick="openAppAndCloseRecents('Debug', 'debug.html')">
-            <div class="app-icon-box">🔐</div><span>Debug</span>
+            <div class="app-icon-box"><img src="icons/apps/debug.svg" alt="Debug"></div><span>Debug</span>
         </div>
 
         <div class="app-card" onclick="openAppAndCloseRecents('Security', 't.html')">
-            <div class="app-icon-box">🪪</div><span>Security</span>
+            <div class="app-icon-box"><img src="icons/apps/security.svg" alt="Security"></div><span>Security</span>
         </div>
 
     </div>
@@ -862,34 +862,34 @@ body.game-fullscreen #status-bar, body.game-fullscreen #taskbar, body.game-fulls
         </div> 
 
         <div class="app-card" data-id="GHOSTNET" onclick="openApp('GhostNet', 'navegador/ghostnet.html')">
-            <div class="app-icon-box">🌐</div><span>GhostNet</span>
+            <div class="app-icon-box"><img src="icons/apps/ghostnet.svg" alt="GhostNet"></div><span>GhostNet</span>
         </div> 
 
         <div class="app-card" data-id="CALCULADORA" onclick="openApp('Calculadora', 'jogos/calculadora.html')">
-            <div class="app-icon-box">🔢</div><span>Calculadora</span>
+            <div class="app-icon-box"><img src="icons/apps/calculadora.svg" alt="Calculadora"></div><span>Calculadora</span>
         </div> 
 
         <div class="app-card" data-id="ANIME" onclick="openApp('Animes', 'animes.html')">
-            <div class="app-icon-box">🗨️</div><span>Animes</span>
+            <div class="app-icon-box"><img src="icons/apps/animes.svg" alt="Animes"></div><span>Animes</span>
         </div> 
         
          
         
         <div class="app-card" data-id="GALERIA" onclick="openApp('Galeria', 'galeria.html')">
-            <div class="app-icon-box">📷</div><span>Galeria</span>
+            <div class="app-icon-box"><img src="icons/apps/galeria.svg" alt="Galeria"></div><span>Galeria</span>
         </div> 
         
         <div class="app-card" data-id="BUSSOLA" onclick="openApp('Bússola', 'bussola.html')">
-            <div class="app-icon-box">🧭</div><span>Bússola</span>
+            <div class="app-icon-box"><img src="icons/apps/bussola.svg" alt="Bússola"></div><span>Bússola</span>
         </div> 
 
         <div class="app-card" data-id="STOAT" onclick="openApp('stoat', 'stoat.html')">
-            <div class="app-icon-box">🦨</div><span>Stoat</span>
+            <div class="app-icon-box"><img src="icons/apps/stoat.svg" alt="Stoat"></div><span>Stoat</span>
         </div> 
     
         
         <div class="app-card" data-id="ARQUIVOS" onclick="openApp('Arquivos', 'files.html')">
-            <div class="app-icon-box">📂</div><span>Arquivos</span>
+            <div class="app-icon-box"><img src="icons/apps/arquivos.svg" alt="Arquivos"></div><span>Arquivos</span>
         </div> 
 
  
@@ -1128,15 +1128,15 @@ color:#fff;
     function checkDriver(name) { return window[name]; }  
 
     const ALL_APPS = [  
-    { name: 'Ajustes', icon: '⚙️', url: 'ajustes.html', version: '1.0.0', package: 'com.ghost.settings', isSystem: true },
-    { name: 'Notas', icon: '📝', url: 'notas/index.html', version: '1.2.0', package: 'com.ghost.notes', isSystem: false },  
-    { name: 'Jogos', icon: '📱', url: 'jogos.html', version: '2.0.1', package: 'com.ghost.games', isSystem: false },   
-    { name: 'Bússola', icon: '🧭', url: 'bussola.html', version: '1.0.0', package: 'com.ghost.compass', isSystem: true },  
-    { name: 'Arquivos', icon: '📂', url: 'files.html', version: '3.1.0', package: 'com.ghost.files', isSystem: true },  
-    { name: 'Galeria', icon: '📸', url: 'galeria.html', version: '1.5.0', package: 'com.ghost.gallery', isSystem: true },    
-    { name: 'Backup', icon: '✍️', url: 'backup.html', version: '1.0.1', package: 'com.ghost.backup', isSystem: true },    
-    { name: 'Paint', icon: '✏️', url: 'paint.html', version: '1.1.0', package: 'com.ghost.paint', isSystem: false },
-    { name: 'Programação', icon: '🖥️', url: 'programacao.html', version: '1.0.0', package: 'com.ghost.dev', isSystem: false }  
+    { name: 'Ajustes', icon: '<img src="icons/IMG_51b65c0b-ce08-48b1-b7f4-3407efb2abad.png" alt="Ajustes">', url: 'ajustes.html', version: '1.0.0', package: 'com.ghost.settings', isSystem: true },
+    { name: 'Notas', icon: '<img src="icons/apps/notas.svg" alt="Notas">', url: 'notas/index.html', version: '1.2.0', package: 'com.ghost.notes', isSystem: false },  
+    { name: 'Jogos', icon: '<img src="icons/apps/jogos.svg" alt="Jogos">', url: 'jogos.html', version: '2.0.1', package: 'com.ghost.games', isSystem: false },   
+    { name: 'Bússola', icon: '<img src="icons/apps/bussola.svg" alt="Bússola">', url: 'bussola.html', version: '1.0.0', package: 'com.ghost.compass', isSystem: true },  
+    { name: 'Arquivos', icon: '<img src="icons/apps/arquivos.svg" alt="Arquivos">', url: 'files.html', version: '3.1.0', package: 'com.ghost.files', isSystem: true },  
+    { name: 'Galeria', icon: '<img src="icons/apps/galeria.svg" alt="Galeria">', url: 'galeria.html', version: '1.5.0', package: 'com.ghost.gallery', isSystem: true },    
+    { name: 'Backup', icon: '<img src="icons/apps/backup.svg" alt="Backup">', url: 'backup.html', version: '1.0.1', package: 'com.ghost.backup', isSystem: true },    
+    { name: 'Paint', icon: '<img src="icons/apps/paint.svg" alt="Paint">', url: 'paint.html', version: '1.1.0', package: 'com.ghost.paint', isSystem: false },
+    { name: 'Programação', icon: '<img src="icons/apps/programacao.svg" alt="Programação">', url: 'programacao.html', version: '1.0.0', package: 'com.ghost.dev', isSystem: false }  
 ];
 
 

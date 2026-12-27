@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <circle cx="136" cy="148" r="58" fill="#b45309" stroke="#161616" stroke-width="22"/>
+  <circle cx="376" cy="148" r="58" fill="#b45309" stroke="#161616" stroke-width="22"/>
+  <path d="M256 96c-104 0-164 80-164 178 0 78 72 138 164 138s164-60 164-138c0-98-60-178-164-178z" fill="#fef3c7" stroke="#161616" stroke-width="22"/>
+  <path d="M96 262c8-102 68-166 160-166s152 64 160 166c-48-40-100-58-160-58s-112 18-160 58z" fill="#b45309" stroke="#161616" stroke-width="22" stroke-linejoin="round"/>
+  <circle cx="206" cy="294" r="18" fill="#161616"/>
+  <circle cx="306" cy="294" r="18" fill="#161616"/>
+  <path d="M256 324l-20 18h40z" fill="#f472b6" stroke="#161616" stroke-width="12" stroke-linejoin="round"/>
+  <path d="M256 342v12M234 358c8 12 36 12 44 0" fill="none" stroke="#161616" stroke-width="12" stroke-linecap="round"/>
+  <path d="M172 332l-44-8M174 360l-42 14M340 332l44-8M338 360l42 14" fill="none" stroke="#161616" stroke-width="12" stroke-linecap="round"/>
+</svg>
