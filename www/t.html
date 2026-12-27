@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GhostOS - LocalStorage Inspector</title>
+    <style>
+        body {
+            background: #0a0a0a;
+            color: #00ff00;
+            font-family: 'Consolas', 'Monaco', monospace;
+            padding: 20px;
+            margin: 0;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        h2 {
+            border-bottom: 2px solid #333;
+            padding-bottom: 10px;
+            color: #fff;
+            letter-spacing: 2px;
+        }
+        .btn {
+            background: #111;
+            border: 1px solid #00ff00;
+            color: #00ff00;
+            padding: 10px 20px;
+            font-family: monospace;
+            cursor: pointer;
+            transition: 0.2s;
+            margin-bottom: 20px;
+        }
+        .btn:hover {
+            background: #00ff00;
+            color: #000;
+            box-shadow: 0 0 10px rgba(0, 255, 0, 0.5);
+        }
+        .card {
+            background: #111;
+            border: 1px solid #333;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 4px;
+        }
+        .key {
+            color: #3b82f6;
+            font-weight: bold;
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+        .value {
+            background: #050505;
+            padding: 10px;
+            border: 1px solid #222;
+            color: #aaa;
+            word-break: break-all;
+            font-size: 13px;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+        .status-empty {
+            color: #ff3b30;
+            text-align: center;
+            padding: 40px;
+            border: 1px dashed #333;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h2>[ GHOST_OS // INSPECTOR DE ARMAZENAMENTO LOCAL ]</h2>
+        <p style="color: #666; font-size: 12px;">Este terminal faz uma leitura direta na partição do LocalStorage para auditoria de integridade.</p>
+        
+        <button class="btn" onclick="inspectStorage()">[ ESCANEAR LOCALSTORAGE ]</button>
+        
+        <div id="inspector-output"></div>
+    </div>
+
+    <script>
+        // Chaves com dados sensíveis: o valor não é exibido.
+        const SENSITIVE_KEY = /^(os_|ghost_lock_|ghost_unlock_|ghost_fixed_|dev_|ghost_login_guard$|ghost_os_custom_ui$|notes$|nexus_fs$|ghost_ui_fails$)/i;
+
+        function isAuthorized() {
+            return sessionStorage.getItem('ghost_auth') === 'ok';
+        }
+
+        function inspectStorage() {
+            const output = document.getElementById('inspector-output');
+            output.textContent = '';
+
+            if (!isAuthorized()) {
+                const denied = document.createElement('div');
+                denied.className = 'status-empty';
+                denied.textContent = '> ACESSO NEGADO: faça login no GhostOS para usar o inspetor.';
+                output.appendChild(denied);
+                return;
+            }
+
+            if (localStorage.length === 0) {
+                const empty = document.createElement('div');
+                empty.className = 'status-empty';
+                empty.textContent = '> COFRE VAZIO: Nenhum metadado ou chave foi localizada neste domínio.';
+                output.appendChild(empty);
+                return;
+            }
+
+            // Loop por todos os itens guardados no LocalStorage
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = String(localStorage.key(i));
+                const value = String(localStorage.getItem(key) || '');
+                const masked = SENSITIVE_KEY.test(key);
+
+                const card = document.createElement('div');
+                card.className = 'card';
+
+                const keyDiv = document.createElement('div');
+                keyDiv.className = 'key';
+                keyDiv.appendChild(document.createTextNode('> CHAVE IDENTIFICADORA: '));
+
+                const keySpan = document.createElement('span');
+                keySpan.style.color = '#fff';
+                keySpan.textContent = key;
+                keyDiv.appendChild(keySpan);
+
+                let badgeText = '';
+                if (masked) badgeText = ' [ VALOR PROTEGIDO ]';
+                else if (value.includes(':') && value.split(':').length === 3) badgeText = ' [ BLOCO CIFRADO AES-GCM-256 ]';
+                else if (key === 'os_user') badgeText = ' [ ID OPERADOR / TEXTO LIMPO ]';
+
+                if (badgeText) {
+                    const badge = document.createElement('span');
+                    badge.style.cssText = 'color: #eab308; font-size: 10px; border: 1px solid #eab308; padding: 1px 4px; margin-left: 10px;';
+                    badge.textContent = badgeText;
+                    keyDiv.appendChild(badge);
+                }
+
+                const valueDiv = document.createElement('div');
+                valueDiv.className = 'value';
+                valueDiv.textContent = masked ? '[valor protegido]' : value;
+
+                card.appendChild(keyDiv);
+                card.appendChild(valueDiv);
+                output.appendChild(card);
+            }
+        }
+
+        // Executa um scan inicial automático ao abrir a página
+        window.onload = inspectStorage;
+    </script>
+</body>
+</html>

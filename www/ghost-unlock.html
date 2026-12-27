@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>GhostOS - Desbloqueio do cofre</title>
+<style>
+    * { box-sizing: border-box; }
+    body {
+        margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+        background: radial-gradient(circle at 50% 15%, #07263a, #050505 70%);
+        color: #e8f4ff; font-family: 'Consolas', 'Monaco', monospace; padding: 24px;
+    }
+    .box { width: 100%; max-width: 460px; text-align: center; }
+    .tag { font-size: 10px; letter-spacing: 4px; color: #00a2ff; }
+    h1 { font-size: 20px; letter-spacing: 2px; margin: 14px 0 16px; }
+    p { font-size: 13px; line-height: 1.7; color: #b9cdd9; margin: 0 0 16px; }
+    small { font-size: 11px; line-height: 1.6; color: #7d93a4; display: block; margin-bottom: 18px; }
+    input {
+        width: 100%; padding: 12px; font-family: inherit; font-size: 13px; letter-spacing: 1px;
+        color: #e8f4ff; background: #0a141c; border: 1px solid #1f3d52; border-radius: 8px;
+    }
+    input:focus { outline: none; border-color: #00a2ff; }
+    button {
+        width: 100%; padding: 14px; margin-top: 12px; cursor: pointer; border: 0; border-radius: 8px;
+        background: #00a2ff; color: #001018; font-family: inherit; font-size: 12px; letter-spacing: 1px;
+    }
+    button:disabled { opacity: 0.5; cursor: default; }
+    #status { font-size: 12px; line-height: 1.6; margin-top: 14px; min-height: 20px; color: #ff9b9b; }
+    #status.ok { color: #6fe3a0; }
+    #vault { font-size: 11px; color: #5f7686; margin-top: 20px; }
+
+    /* ---------- Tela de terminal (root do Android) ---------- */
+    #term {
+        display: none; position: fixed; inset: 0; z-index: 50;
+        background: #020703; color: #7dfa9a; text-align: left;
+        font-family: 'Consolas', 'Monaco', monospace; font-size: 12px; line-height: 1.65;
+        padding: calc(18px + env(safe-area-inset-top)) 16px calc(48px + env(safe-area-inset-bottom));
+        overflow-y: auto; cursor: pointer; text-shadow: 0 0 5px rgba(125, 250, 154, 0.25);
+        background-image: repeating-linear-gradient(0deg, rgba(0,0,0,0.18) 0 1px, transparent 1px 3px);
+    }
+    #term::-webkit-scrollbar { width: 4px; }
+    #term::-webkit-scrollbar-track { background: transparent; }
+    #term::-webkit-scrollbar-thumb { background: #1f5c37; border-radius: 2px; }
+    #term.show { display: block; animation: termIn 0.25s ease-out; }
+    @keyframes termIn { from { opacity: 0; } to { opacity: 1; } }
+    #term .line { white-space: pre-wrap; word-break: break-word; min-height: 1.65em; }
+    #term .cmd { color: #eafff0; font-weight: bold; }
+    #term .dim { color: #3f8a58; }
+    #term .ok { color: #9dff9d; }
+    #term .warn { color: #ffd166; }
+    #term .info { color: #6fd9ff; }
+    #term .cursor {
+        display: inline-block; width: 8px; height: 14px; margin-left: 4px; vertical-align: -2px;
+        background: #7dfa9a; animation: blink 0.8s steps(1) infinite;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+    #term .skip {
+        position: fixed; right: 14px; bottom: 12px; font-size: 10px; letter-spacing: 2px;
+        color: #2f6b44; pointer-events: none;
+    }
+</style>
+</head>
+<body>
+<div class="box">
+    <div class="tag">GHOSTOS // COFRE DE CHAVES</div>
+    <h1>INSERIR A CHAVE FIXA</h1>
+    <p>O sistema está bloqueado. Digite a chave fixa de 50 caracteres para liberar a senha mestra.</p>
+    <small>Espaços são ignorados. Maiúsculas e minúsculas importam.</small>
+
+    <input id="key" type="text" placeholder="cole ou digite a chave fixa de 50 caracteres..." autocomplete="off" spellcheck="false" maxlength="60">
+    <button id="go">VERIFICAR E DESBLOQUEAR</button>
+    <div id="status"></div>
+    <div id="vault">chave fixa: 50 caracteres necessários</div>
+</div>
+
+<div id="term" aria-hidden="true">
+    <div id="term-out"></div>
+    <div class="skip">TOQUE PARA PULAR</div>
+</div>
+
+<script src="ghost-lock.js"></script>
+<script>
+(function () {
+    'use strict';
+
+    var key = document.getElementById('key');
+    var go = document.getElementById('go');
+    var status = document.getElementById('status');
+    var term = document.getElementById('term');
+    var termOut = document.getElementById('term-out');
+
+    function dizer(texto, ok) {
+        status.textContent = texto;
+        status.className = ok ? 'ok' : '';
+    }
+
+    /* ---------- Terminal de desbloqueio (logs estilo root do Android) ---------- */
+    function iniciarTerminal() {
+        var timer = null;
+        var pulou = false;
+
+        function irParaFinal() {
+            if (pulou) return;
+            pulou = true;
+            if (timer) clearTimeout(timer);
+            window.location.href = 'ghost-unlock-final.html';
+        }
+
+        term.addEventListener('click', irParaFinal);
+        term.addEventListener('touchstart', irParaFinal, { passive: true });
+
+        var logs = [
+            { txt: 'ghost@ghostos:/ $ su', cls: 'cmd', type: 50 },
+            { txt: '[*] solicitando acesso root ao Android...', cls: 'dim', wait: 300 },
+            { txt: '[   0.000000] init: starting service \'ghostd\'...', cls: 'dim' },
+            { txt: '[   0.128441] init: service \'ghostd\' (pid 1337) started', cls: 'dim' },
+            { txt: '[  OK  ] uid=0(root) gid=0(root) context=u:r:su:s0', cls: 'ok', wait: 330 },
+            { txt: '[*] mount -o rw,remount /system', cls: 'info' },
+            { txt: '[  OK  ] /system remontado como leitura e escrita', cls: 'ok' },
+            { txt: '[*] mounts: /data /system /vendor /cache /odm', cls: 'dim' },
+            { txt: '[*] instalando busybox em /system/xbin ...', cls: 'info' },
+            { txt: '[  OK  ] busybox 1.36.1 pronto (applets: 397)', cls: 'ok' },
+            { txt: '[*] desativando SELinux ...', cls: 'info' },
+            { txt: 'setenforce 0', cls: 'cmd', type: 55 },
+            { txt: '[  OK  ] SELinux: Permissive', cls: 'ok', wait: 250 },
+            { txt: '[*] procurando gerenciador de root ...', cls: 'dim' },
+            { txt: '[  OK  ] su encontrado em /system/xbin/su', cls: 'ok' },
+            { txt: '[*] iniciando daemon do cofre (ghostlockd) ...', cls: 'info' },
+            { txt: '[   1.874210] ghostlockd: lendo /data/local/ghost_vault', cls: 'dim' },
+            { txt: '[  OK  ] 25 chaves carregadas no cofre', cls: 'ok', wait: 300 },
+            { txt: '[*] conferindo assinaturas SHA-256 ...', cls: 'dim' },
+            { txt: '[  OK  ] 25/25 trechos validados', cls: 'ok', wait: 280 },
+            { txt: '[*] liberando senha mestra ...', cls: 'info' },
+            { txt: '[  OK  ] chave fixa aceita', cls: 'ok', wait: 270 },
+            { txt: '[*] mount -o ro,remount /system', cls: 'dim' },
+            { txt: '[  OK  ] sistema remontado como somente leitura', cls: 'ok' },
+            { txt: '[  OK  ] root concedido — bem-vindo, ghost', cls: 'ok', wait: 330 },
+            { txt: 'ghost@ghostos:/ # iniciando GhostOS ...', cls: 'cmd', type: 36 }
+        ];
+
+        document.querySelector('.box').style.display = 'none';
+        term.classList.add('show');
+        document.title = 'GhostOS - Terminal de desbloqueio';
+
+        var cursor = document.createElement('span');
+        cursor.className = 'cursor';
+        var linhaAtual = document.createElement('div');
+        linhaAtual.className = 'line';
+        termOut.appendChild(linhaAtual);
+        linhaAtual.appendChild(cursor);
+
+        function mostrar(item, fim) {
+            var div = document.createElement('div');
+            div.className = 'line ' + (item.cls || '');
+            termOut.insertBefore(div, linhaAtual);
+
+            if (item.type) {
+                var i = 0;
+                (function passo() {
+                    if (pulou) return;
+                    div.textContent = item.txt.slice(0, ++i);
+                    term.scrollTop = term.scrollHeight;
+                    if (i < item.txt.length) timer = setTimeout(passo, item.type);
+                    else fim();
+                })();
+            } else {
+                div.textContent = item.txt;
+                term.scrollTop = term.scrollHeight;
+                timer = setTimeout(fim, item.wait || (150 + Math.random() * 200));
+            }
+        }
+
+        var indice = 0;
+        (function proximo() {
+            if (pulou) return;
+            if (indice >= logs.length) {
+                timer = setTimeout(irParaFinal, 850);
+                return;
+            }
+            mostrar(logs[indice++], proximo);
+        })();
+    }
+
+    async function tentar() {
+        var valor = key.value.trim();
+        if (!valor) { dizer('Digite a chave fixa.'); return; }
+
+        go.disabled = true;
+        dizer('Verificando a chave fixa...', true);
+
+        var inicio = Date.now();
+        try {
+            var r = await GhostLock.verifyFixedKey(valor);
+            if (r.ok) {
+                // Salva os hashes da chave fixa e libera a senha mestra (25 chaves).
+                await GhostLock.saveFixedKey(valor);
+                await GhostLock.saveUnlocked(valor);
+                dizer('Chave correta. Desbloqueando...', true);
+                setTimeout(iniciarTerminal, 350);
+                return;
+            }
+            dizer('Chave recusada. ' + r.motivo);
+        } catch (e) {
+            dizer('Erro ao verificar: ' + ((e && e.message) || e));
+        }
+        // Freia tentativas repetidas: no mínimo 600 ms por tentativa errada.
+        var espera = Math.max(0, 600 - (Date.now() - inicio));
+        if (espera) await new Promise(function (ok) { setTimeout(ok, espera); });
+        go.disabled = false;
+    }
+
+    go.addEventListener('click', tentar);
+    key.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); tentar(); }
+    });
+})();
+</script>
+</body>
+</html>

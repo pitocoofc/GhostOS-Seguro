@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<script>
+if (sessionStorage.getItem('ghost_auth') !== 'ok') {
+    location.replace('login.html');
+    throw new Error('GhostOS: acesso sem autenticação');
+}
+</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GhostOS - Jogos</title>
+    <style>
+        * { box-sizing: border-box; font-family: 'Consolas', monospace; }
+        body { background: #000; color: #3b82f6; margin: 0; padding: 20px; min-height: 100vh; }
+
+        #hub-title { font-size: 12px; letter-spacing: 2px; margin-bottom: 18px; color: #555; display: flex; justify-content: space-between; align-items: center; }
+        #hub-title span.hint { color: #333; letter-spacing: 1px; font-size: 10px; }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 14px;
+        }
+
+        .game-btn {
+            background: #0a0a0a; border: 1px solid #1e1e1e;
+            padding: 16px 12px; border-radius: 10px; cursor: pointer;
+            display: flex; flex-direction: column; align-items: center; gap: 6px;
+            transition: 0.18s; text-align: center; user-select: none;
+        }
+        .game-btn:hover { border-color: #3b82f6; background: #0d1117; transform: translateY(-2px); box-shadow: 0 6px 18px rgba(59,130,246,0.15); }
+        .game-btn:active { transform: scale(0.97); }
+        .game-btn .icon { font-size: 28px; line-height: 1; }
+        .game-btn .name { font-size: 12px; color: #eee; font-weight: 700; letter-spacing: 1px; }
+        .game-btn .desc { font-size: 10px; color: #666; line-height: 1.4; }
+
+        #viewport {
+            display: none; position: fixed; inset: 0; background: #000; z-index: 999;
+            flex-direction: column;
+        }
+        iframe { flex: 1 1 auto; width: 100%; min-height: 0; border: none; background: #000; }
+        .close-bar {
+            align-self: flex-end; flex: 0 0 auto;
+            margin: calc(6px + env(safe-area-inset-top, 0px)) calc(8px + env(safe-area-inset-right, 0px)) 6px;
+            background: rgba(220,38,38,0.85); color: #fff; border: none;
+            padding: 8px 14px; border-radius: 5px; cursor: pointer;
+            font-size: 11px; letter-spacing: 1px;
+        }
+        .close-bar:hover { background: #ef4444; }
+    </style>
+</head>
+<body>
+
+    <div id="hub-title">SYS/GAMES/BIN_ROOT <span class="hint">100% offline • sem sites externos</span></div>
+    <div class="grid" id="game-list"></div>
+
+    <div id="viewport">
+        <button class="close-bar" onclick="closeGame()">FECHAR [ESC]</button>
+        <iframe id="frame" src="" title="Jogo" allow="fullscreen"></iframe>
+    </div>
+
+    <script>
+        const games = [
+            { file: "jogos/ball.html", name: "DESVIE!", icon: "🔵", desc: "Desvie dos blocos vermelhos" },
+            { file: "jogos/tetris.html", name: "TETRIS", icon: "🧱", desc: "Encaxe as peças e limpe linhas" },
+            { file: "jogos/blockblaster.html", name: "BLOCK BLASTER", icon: "💥", desc: "Quebre todos os blocos" },
+            { file: "jogos/snake/snake.html", name: "SNAKE", icon: "🐍", desc: "Coma as frutas e cresça" },
+            { file: "jogos/2048/2048.html", name: "2048", icon: "🔢", desc: "Junte os números até 2048" },
+            { file: "jogos/xadrez.html", name: "XADREZ", icon: "♟️", desc: "Jogue contra a IA" },
+            { file: "jogos/flappy_bird_game.html", name: "FLAPPY BIRD", icon: "🕊️", desc: "Voe entre os canos" },
+            { file: "jogos/space_shooter.html", name: "SPACE SHOOTER", icon: "🚀", desc: "Sobreviva às ondas espaciais" },
+            { file: "jogos/neon-arena.html", name: "NEON ARENA", icon: "⚡", desc: "Sobreviva na arena neon" }
+        ];
+
+        const listContainer = document.getElementById('game-list');
+
+        function initHub() {
+            games.forEach(game => {
+                const btn = document.createElement('div');
+                btn.className = 'game-btn';
+                btn.dataset.file = game.file;
+                btn.onclick = () => launch(game.file);
+
+                const icon = document.createElement('div');
+                icon.className = 'icon';
+                icon.textContent = game.icon;
+                const name = document.createElement('div');
+                name.className = 'name';
+                name.textContent = game.name;
+                const desc = document.createElement('div');
+                desc.className = 'desc';
+                desc.textContent = game.desc;
+
+                btn.appendChild(icon);
+                btn.appendChild(name);
+                btn.appendChild(desc);
+                listContainer.appendChild(btn);
+            });
+        }
+
+        function launch(url) {
+            const view = document.getElementById('viewport');
+            const frame = document.getElementById('frame');
+            frame.src = url;
+            view.style.display = 'flex';
+        }
+
+        function closeGame() {
+            document.getElementById('viewport').style.display = 'none';
+            document.getElementById('frame').src = '';
+        }
+
+        window.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') closeGame();
+        });
+
+        initHub();
+    </script>
+</body>
+</html>

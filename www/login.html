@@ -1,0 +1,1347 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>GhostOS - Booting System...</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            background: #050505; color: #fff; margin: 0;
+            height: 100vh; display: flex; align-items: center; justify-content: center;
+            font-family: 'Consolas', 'Monaco', monospace; overflow: hidden;
+            user-select: none;
+        }
+
+        .screen { display: none; flex-direction: column; align-items: center; width: 90%; max-width: 400px; text-align: center; }
+        .active { display: flex; }
+
+        /* Spinner de Processamento */
+        .spinner {
+            width: 14px; height: 14px; border: 2px solid #333;
+            border-top: 2px solid #fff; border-radius: 50%;
+            display: inline-block; animation: spin 1s linear infinite;
+            vertical-align: middle; margin-right: 10px;
+        }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        /* Logs de Sistema */
+        #log-container { text-align: left; width: 100%; font-size: 13px; line-height: 1.8; }
+        .log-entry { color: #555; transition: color 0.4s; margin-bottom: 5px; }
+        .log-entry.done { color: #eee; }
+        .log-entry.done .spinner { display: none; }
+        .log-entry.done::before { content: '[ OK ] '; color: #0f0; margin-right: 5px; }
+
+        /* Inputs Estilizados */
+        input {
+            background: transparent; border: none; border-bottom: 2px solid #3b82f6;
+            color: #fff; padding: 10px; font-size: 18px; text-align: center;
+            outline: none; width: 100%; margin-top: 20px;
+        }
+        input.error { border-bottom: 2px solid #ff3b30; animation: shake 0.3s; }
+        input:disabled { border-bottom-color: #333 !important; color: #555; }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            75% { transform: translateX(6px); }
+        }
+
+        /* Barras de Progresso */
+        .progress-bar { width: 100%; height: 2px; background: #222; margin-top: 20px; overflow: hidden; }
+        .fill { height: 100%; background: #3b82f6; width: 0%; transition: width 0.1s; }
+
+        /* Menu de Opções Básicas */
+        .menu-btn {
+            background: #111; border: 1px solid #333; color: #fff;
+            padding: 12px; width: 100%; margin-top: 10px; font-family: monospace;
+            cursor: pointer; text-align: left; font-size: 14px; transition: 0.2s;
+        }
+        .menu-btn:hover:not(:disabled) { background: #1d4ed8; border-color: #3b82f6; }
+        .menu-btn.danger:hover:not(:disabled) { background: #b91c1c; border-color: #ef4444; }
+        .menu-btn:disabled { color: #444; border-color: #222; background: #0a0a0a; cursor: not-allowed; }
+
+        /* Estilização do Quiz de Datas */
+        .date-option {
+            background: #111; border: 1px solid #3b82f6; color: #fff;
+            padding: 10px; width: 100%; margin-top: 8px; font-family: monospace;
+            cursor: pointer; font-size: 13px; text-align: center;
+        }
+        .date-option:hover { background: #222; }
+
+        /* Elementos de Escolha de Tipo de Senha e Quadro de Desenho */
+        .auth-modes { display: flex; gap: 4px; width: 100%; margin-top: 15px; }
+        .mode-btn {
+            flex: 1; background: #111; border: 1px solid #222; color: #888;
+            padding: 8px 2px; font-family: monospace; cursor: pointer; font-size: 10px;
+            white-space: nowrap;
+        }
+        .mode-btn.selected { border-color: #3b82f6; color: #fff; background: #0d1e3d; }
+        .mode-btn:disabled { color: #333; border-color: #111; background: #050505; }
+        
+        .pad-container { display: none; flex-direction: column; align-items: center; width: 100%; margin-top: 15px; }
+        .pad-container.visible { display: flex; }
+        
+        canvas { background: #0a0a0a; border: 1px dashed #333; cursor: crosshair; touch-action: none; }
+        .clear-pad-btn {
+            background: none; border: none; color: #666; font-size: 10px;
+            margin-top: 5px; cursor: pointer; text-decoration: underline;
+        }
+
+        /* Knock Code Grid System */
+        .knock-grid {
+            display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
+            width: 220px; height: 220px; margin: 15px auto 5px auto;
+        }
+        .knock-quadrant {
+            background: #0a0a0a; border: 1px solid #333; border-radius: 4px;
+            cursor: pointer; transition: background 0.1s, border-color 0.1s;
+        }
+        .knock-quadrant:active { background: #1d4ed8; border-color: #3b82f6; }
+
+/* ===== MÉTODOS EXTRAS ===== */
+.auth-modes{flex-wrap:wrap}
+.mode-btn{flex:1 1 30%}
+.xhint{font-size:10px;color:#666;margin:8px 0;text-align:center}
+.xrow{font-size:20px;letter-spacing:6px;min-height:30px;margin:8px 0;color:#3b82f6;text-align:center}
+.xgrid,.xarrows{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%}
+.xarrows{margin-top:10px}
+.xemo{background:#0a0a0a;border:1px solid #333;border-radius:6px;font-size:22px;padding:10px 0;cursor:pointer;color:#fff}
+.xemo:active{background:#1d4ed8;border-color:#3b82f6}
+.xpad{width:100%;height:150px;border:1px dashed #3b82f6;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#3b82f6;font-size:13px;cursor:pointer;touch-action:manipulation}
+.xpad.hit{background:#1d4ed8;color:#fff}
+.xsl-row{display:flex;align-items:center;gap:10px;width:100%}
+.xsl{flex:1;border:none;padding:0;margin-top:14px;accent-color:#3b82f6}
+.xsl-val{width:30px;font-size:14px;color:#3b82f6;margin-top:14px}
+.xsel{background:#111;color:#fff;border:1px solid #333;padding:10px;width:100%;font-family:monospace;margin-top:10px}
+
+    </style>
+</head>
+<body>
+
+    <div id="phase1" class="screen active">
+        <div style="font-size: 24px; letter-spacing: 5px; margin-bottom: 20px;">GHOST_OS</div>
+        <div class="progress-bar"><div id="fill1" class="fill"></div></div>
+    </div>
+
+    <div id="os-menu" class="screen">
+        <div style="font-size: 18px; color: #3b82f6; margin-bottom: 20px; letter-spacing: 2px;">SISTEMA ENCONTRADO</div>
+        <button class="menu-btn" onclick="openLogin()">[ 1 ] ACESSAR TERMINAL</button>
+        <button class="menu-btn" onclick="openRecovery()">[ 2 ] RECUPERAÇÃO FORENSE</button>
+        <button class="menu-btn danger" onclick="wipeSystem()">[ 3 ] APAGAR SISTEMA (WIPE)</button>
+    </div>
+
+    <div id="menu-login" class="screen">
+        <label id="login-label">CONEXÃO SEGURA - OPERADOR:</label>
+        <input type="text" id="login-user" placeholder="Username..." autocomplete="off">
+        
+        <div class="auth-modes" id="login-modes-bar">
+            <button id="btn-login-mode-digit" class="mode-btn selected" onclick="setLoginAuthMode('digit')">KEYPAD</button>
+            <button id="btn-login-mode-knock" class="mode-btn" onclick="setLoginAuthMode('knock')">KNOCK</button>
+            <button id="btn-login-mode-pattern" class="mode-btn" onclick="setLoginAuthMode('pattern')">PATTERN</button>
+            <button id="btn-login-mode-draw" class="mode-btn" onclick="setLoginAuthMode('draw')">ASSINATURA</button>
+        </div>
+
+        <div id="login-digit-container" style="width:100%;">
+            <input type="password" id="login-pass" placeholder="Passcode..." style="margin-top: 10px;">
+            <p id="login-hint" style="font-size: 10px; color: #444; margin-top: 15px;">PRESSIONE ENTER NO PASSWORD PARA ENTRAR</p>
+        </div>
+
+        <div id="login-knock-container" class="pad-container">
+            <p style="font-size: 10px; color: #666; margin: 5px 0;">Insira a sequência de batidas nos quadrantes:</p>
+            <div class="knock-grid">
+                <div class="knock-quadrant" onclick="registerLoginKnock(1)"></div>
+                <div class="knock-quadrant" onclick="registerLoginKnock(2)"></div>
+                <div class="knock-quadrant" onclick="registerLoginKnock(3)"></div>
+                <div class="knock-quadrant" onclick="registerLoginKnock(4)"></div>
+            </div>
+            <button class="clear-pad-btn" onclick="clearLoginKnocks()">Resetar Sequência</button>
+            <button class="menu-btn" id="btn-val-knock" onclick="validateLoginKnock()" style="text-align:center; margin-top:15px;">[ ENTRAR ]</button>
+        </div>
+
+        <div id="login-pattern-container" class="pad-container">
+            <p style="font-size: 10px; color: #666; margin: 5px 0;">Deslize para ligar os pontos do padrão:</p>
+            <canvas id="login-pattern-canvas" width="240" height="240"></canvas>
+            <button class="menu-btn" id="btn-val-pattern" onclick="validateLoginPattern()" style="text-align:center; margin-top:15px;">[ ENTRAR ]</button>
+        </div>
+
+        <div id="login-draw-container" class="pad-container">
+            <p style="font-size: 10px; color: #666; margin: 5px 0;">Desenhe sua assinatura padrão no painel:</p>
+            <canvas id="login-canvas" width="280" height="180"></canvas>
+            <button class="clear-pad-btn" id="btn-clear-draw" onclick="clearCanvas('login-canvas')">Limpar Traço</button>
+            <button class="menu-btn" id="btn-val-draw" onclick="validateLoginDraw()" style="text-align:center; margin-top:15px;">[ ENVIAR VETOR ]</button>
+        </div>
+
+        <div id="login-extra-container" class="pad-container"></div>
+    </div>
+
+    <div id="recovery-step1" class="screen">
+        <label>VERIFICAÇÃO DE IDENTIDADE:</label>
+        <input type="text" id="recovery-username" placeholder="Qual o nome do usuário cadastrado?" autocomplete="off">
+        <p id="rec-user-hint" style="font-size: 10px; color: #444; margin-top: 15px;">PRESSIONE ENTER PARA CONFIRMAR</p>
+    </div>
+
+    <div id="recovery-step2" class="screen">
+        <label style="color: #eab308;">DESAFIO TEMPORAL KERNEL</label>
+        <p style="font-size: 11px; color: #aaa; margin: 10px 0;">Acerte o registro exato de criação deste terminal para descriptografar os dados:</p>
+        <div id="date-options-container" style="width: 100%;"></div>
+    </div>
+
+    <div id="phase2" class="screen">
+        <label>NENHUM OS DETECTADO. CRIE SEU OPERADOR:</label>
+        <input type="text" id="username" autocomplete="off" placeholder="Novo Username..." autofocus>
+        <p id="user-hint" style="font-size: 10px; color: #444; margin-top: 10px;">PRESSIONE ENTER PARA CONFIRMAR</p>
+    </div>
+
+    <div id="phase2b" class="screen">
+        <label>VALIDANDO CREDENCIAIS...</label>
+        <div class="progress-bar"><div id="fillMid" class="fill"></div></div>
+    </div>
+
+    <div id="phase2c" class="screen">
+        <label id="reg-title">ESTRUTURA DE AUTENTICAÇÃO (1/4):</label>
+        
+        <div id="reg-digit-container" style="width:100%;">
+            <input type="password" id="password" placeholder="Nova Senha / PIN...">
+            <p id="pass-hint" style="font-size: 10px; color: #666; margin-top: 10px;">Defina seu código numérico/texto e dê Enter</p>
+        </div>
+
+        <div id="reg-knock-container" class="pad-container">
+            <p style="font-size: 10px; color: #aaa; margin: 5px 0;">Crie seu código Knock tocando nos quadrantes (Mín. 3 batidas):</p>
+            <div class="knock-grid">
+                <div class="knock-quadrant" onclick="registerRegKnock(1)"></div>
+                <div class="knock-quadrant" onclick="registerRegKnock(2)"></div>
+                <div class="knock-quadrant" onclick="registerRegKnock(3)"></div>
+                <div class="knock-quadrant" onclick="registerRegKnock(4)"></div>
+            </div>
+            <button class="clear-pad-btn" onclick="clearRegKnocks()">Limpar Sequência</button>
+            <div style="display:flex; gap:10px; width:100%; margin-top:15px;">
+                <button class="menu-btn" onclick="skipRegisterKnock()" style="text-align:center; flex:1;">[ PULAR ]</button>
+                <button class="menu-btn" onclick="saveRegisterKnock()" style="text-align:center; flex:1; border-color:#3b82f6;">[ SALVAR ]</button>
+            </div>
+        </div>
+
+        <div id="reg-pattern-container" class="pad-container">
+            <p style="font-size: 10px; color: #aaa; margin: 5px 0;">Conecte os nós para registrar o padrão de desbloqueio:</p>
+            <canvas id="reg-pattern-canvas" width="240" height="240"></canvas>
+            <div style="display:flex; gap:10px; width:100%; margin-top:15px;">
+                <button class="menu-btn" onclick="skipRegisterPattern()" style="text-align:center; flex:1;">[ PULAR ]</button>
+                <button class="menu-btn" onclick="saveRegisterPattern()" style="text-align:center; flex:1; border-color:#3b82f6;">[ SALVAR ]</button>
+            </div>
+        </div>
+
+        <div id="reg-draw-container" class="pad-container">
+            <p style="font-size: 10px; color: #666; margin: 5px 0;">Faça um desenho de assinatura contínuo:</p>
+            <canvas id="reg-canvas" width="280" height="180"></canvas>
+            <button class="clear-pad-btn" onclick="clearCanvas('reg-canvas')">Limpar Traço</button>
+            <div style="display:flex; gap:10px; width:100%; margin-top:15px;">
+                <button class="menu-btn" onclick="skipRegisterDraw()" style="text-align:center; flex:1;">[ PULAR ]</button>
+                <button class="menu-btn" onclick="saveRegisterDraw()" style="text-align:center; flex:1; border-color:#3b82f6;">[ CONCLUIR ]</button>
+            </div>
+        </div>
+
+        <div id="reg-extra-container" class="pad-container"></div>
+    </div>
+
+    <div id="phase3" class="screen">
+        <div id="log-container"></div>
+    </div>
+
+    <div id="phase4" class="screen">
+        <div id="user-welcome" style="margin-bottom: 10px; font-size: 14px; letter-spacing: 2px;"></div>
+        <div class="status-text" style="font-size: 10px; color: #888;">INICIANDO KERNEL SELECIONADO...</div>
+        <div class="progress-bar"><div id="fill2" class="fill"></div></div>
+    </div>
+
+    <script src="ghost-lock.js"></script>
+    <script src="ghost-ui-loader.js"></script>
+    <script>
+
+// Nova visita ao login exige nova autenticação.
+sessionStorage.removeItem('ghost_auth');
+sessionStorage.removeItem('ghost_dev');
+// Sistema travado (GhostLock): mostra a tela de bloqueio e não continua.
+if (window.GhostLock && (GhostLock.isBroken() || GhostLock.isMasterWithoutFixed())) {
+    if (GhostLock.isMasterWithoutFixed()) GhostLock.breakSystem();
+    GhostLock.showDeadScreen();
+    throw new Error('GhostOS: sistema travado, limpe os dados do app');
+}
+
+        const screens = ['phase1', 'os-menu', 'menu-login', 'recovery-step1', 'recovery-step2', 'phase2', 'phase2b', 'phase2c', 'phase3', 'phase4'];
+        let currentTrackedPoints = [];
+        let logData = ["Carregando Kernel Principal...", "Montando partições de segurança...", "Decodificando cofre LocalStorage...", "Ligando subsistema de nodes e vetores...", "Liberando ambiente operacional..."];
+        
+        let failedAttempts = 0;
+        let cooldownActive = false;
+
+        let patternNodes = [];
+        let selectedPatternPath = [];
+        let correctDateString = "";
+
+        let regKnockPath = [];
+        let loginKnockPath = [];
+
+        function changeScreen(targetId) {
+            screens.forEach(id => document.getElementById(id).classList.remove('active'));
+            document.getElementById(targetId).classList.add('active');
+        }
+
+        const getTargetOS = () => {
+            const v = localStorage.getItem("selected_os");
+            return (v === 'os.html' || v === 'os2.html') ? v : 'os.html';
+        };
+
+        /* =========================================================================
+           🛡️ MOTOR DE CRIPTOGRAFIA AVANÇADA (WEB CRYPTO API - AES-GCM-256 + PBKDF2)
+           ========================================================================= */
+        const bufToHex = buf => Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+        const hexToBuf = hex => new Uint8Array(hex.match(/.{1,2}/g).map(byte => parseInt(byte, 16)));
+
+        async function deriveKey(inputString, saltBuf) {
+            const enc = new TextEncoder();
+            const initialKey = await crypto.subtle.importKey(
+                "raw", enc.encode(inputString), { name: "PBKDF2" }, false, ["deriveKey"]
+            );
+            return crypto.subtle.deriveKey(
+                {
+                    name: "PBKDF2",
+                    salt: saltBuf,
+                    iterations: 100000,
+                    hash: "SHA-256"
+                },
+                initialKey,
+                { name: "AES-GCM", length: 256 },
+                false,
+                ["encrypt", "decrypt"]
+            );
+        }
+
+        async function encryptData(secret, plainText) {
+            const salt = crypto.getRandomValues(new Uint8Array(16));
+            const iv = crypto.getRandomValues(new Uint8Array(12));
+            const key = await deriveKey(secret, salt);
+            
+            const enc = new TextEncoder();
+            const encryptedBuf = await crypto.subtle.encrypt(
+                { name: "AES-GCM", iv: iv }, key, enc.encode(plainText)
+            );
+            return `${bufToHex(salt)}:${bufToHex(iv)}:${bufToHex(encryptedBuf)}`;
+        }
+
+        async function decryptData(secret, encryptedPackage) {
+            try {
+                const parts = encryptedPackage.split(':');
+                if (parts.length !== 3) return null;
+
+                const salt = hexToBuf(parts[0]);
+                const iv = hexToBuf(parts[1]);
+                const cipherText = hexToBuf(parts[2]);
+
+                const key = await deriveKey(secret, salt);
+                const decryptedBuf = await crypto.subtle.decrypt(
+                    { name: "AES-GCM", iv: iv }, key, cipherText
+                );
+                return new TextDecoder().decode(decryptedBuf);
+            } catch (e) {
+                return null;
+            }
+        }
+
+        /* Senha agora é salva como hash PBKDF2 + sal (não dá para descriptografar). */
+        const PASS_PREFIX = 'pbkdf2$';
+        async function hashPassword(password, saltHex) {
+            const salt = saltHex ? hexToBuf(saltHex) : crypto.getRandomValues(new Uint8Array(16));
+            const baseKey = await crypto.subtle.importKey(
+                'raw', new TextEncoder().encode(String(password)), { name: 'PBKDF2' }, false, ['deriveBits']
+            );
+            const bits = await crypto.subtle.deriveBits(
+                { name: 'PBKDF2', salt: salt, iterations: 150000, hash: 'SHA-256' }, baseKey, 256
+            );
+            return PASS_PREFIX + bufToHex(salt) + '$' + bufToHex(bits);
+        }
+
+        async function verifyPassword(password, stored) {
+            if (typeof stored !== 'string' || !stored) return false;
+            if (stored.indexOf(PASS_PREFIX) === 0) {
+                const parts = stored.split('$'); // [pbkdf2, salt, hash]
+                if (parts.length !== 3 || !parts[1] || !parts[2]) return false;
+                const test = await hashPassword(password, parts[1]);
+                return test === stored;
+            }
+            // Formato antigo (AES com o username): aceita uma vez e migra para hash.
+            const legacy = await decryptData(localStorage.getItem('os_user') || '', stored);
+            return legacy !== null && legacy === String(password);
+        }
+
+        /* --- FASE 1: Animação Inicial --- */
+        let p1 = 0;
+        const int1 = setInterval(() => {
+            p1 += 2;
+            document.getElementById('fill1').style.width = p1 + "%";
+            if(p1 >= 100) {
+                clearInterval(int1);
+                if (localStorage.getItem("os_user") && hasAnyMethod()) {
+                    changeScreen('os-menu');
+                } else {
+                    changeScreen('phase2');
+                    document.getElementById('username').focus();
+                }
+            }
+        }, 20);
+
+        /* --- INTERFACES DE LOGIN --- */
+        function setLoginAuthMode(mode) {
+            if (cooldownActive) return;
+            if (curHandle && curHandle.destroy) curHandle.destroy();
+            curHandle = null; curExtra = null;
+            const extra = EXTRAS.find(m => m.id === mode);
+
+            ['digit', 'knock', 'pattern', 'draw'].forEach(k =>
+                byId('btn-login-mode-' + k).classList.toggle('selected', k === mode));
+            document.querySelectorAll('#login-modes-bar .xmode').forEach(b =>
+                b.classList.toggle('selected', b.dataset.id === mode));
+
+            byId('login-digit-container').style.display = mode === 'digit' ? 'block' : 'none';
+            byId('login-knock-container').classList.toggle('visible', mode === 'knock');
+            byId('login-pattern-container').classList.toggle('visible', mode === 'pattern');
+            byId('login-draw-container').classList.toggle('visible', mode === 'draw');
+            byId('login-extra-container').classList.toggle('visible', !!extra);
+
+            if (mode === 'knock') clearLoginKnocks();
+            if (mode === 'draw') setupCanvasHandlers('login-canvas');
+            if (mode === 'pattern') setupPatternHandlers('login-pattern-canvas');
+            if (extra) renderLoginExtra(extra);
+        }
+
+        /* --- COOLDOWN CONTROL (DELAY DE SENHA) --- */
+        // O bloqueio fica salvo no localStorage para sobreviver a recargas da página.
+        const LOGIN_GUARD_KEY = 'ghost_login_guard';
+        function saveLoginGuard(until) {
+            try {
+                localStorage.setItem(LOGIN_GUARD_KEY, JSON.stringify({ failed: failedAttempts, until: until || 0 }));
+            } catch (e) {}
+        }
+        function loadLoginGuard() {
+            try {
+                const g = JSON.parse(localStorage.getItem(LOGIN_GUARD_KEY) || 'null');
+                if (!g || typeof g !== 'object') return;
+                if (Number.isFinite(g.failed)) failedAttempts = g.failed;
+                if (Number.isFinite(g.until) && g.until > Date.now()) {
+                    cooldownActive = true;
+                    setLockdownState(true);
+                    runCooldownTimer(Math.ceil((g.until - Date.now()) / 1000));
+                } else if (Number.isFinite(g.until) && g.until > 0) {
+                    saveLoginGuard(0);
+                }
+            } catch (e) {}
+        }
+        function clearLoginGuard() {
+            failedAttempts = 0;
+            cooldownActive = false;
+            try { localStorage.removeItem(LOGIN_GUARD_KEY); } catch (e) {}
+        }
+
+        function checkLoginAttempts() {
+            failedAttempts++;
+            let cooldownTime = 0;
+
+            if (failedAttempts >= 30) cooldownTime = 300;
+            else if (failedAttempts >= 20) cooldownTime = 120;
+            else if (failedAttempts >= 15) cooldownTime = 60;
+            else if (failedAttempts >= 10) cooldownTime = 30;
+            else if (failedAttempts >= 7) cooldownTime = 15;
+            else if (failedAttempts >= 5) cooldownTime = 5;
+
+            if (cooldownTime > 0) {
+                triggerCooldown(cooldownTime);
+                return true;
+            }
+            saveLoginGuard(0);
+            return false;
+        }
+
+        function triggerCooldown(seconds) {
+            cooldownActive = true;
+            setLockdownState(true);
+            saveLoginGuard(Date.now() + seconds * 1000 + 500);
+            runCooldownTimer(seconds);
+        }
+
+        function runCooldownTimer(seconds) {
+            let remaining = seconds;
+            const label = document.getElementById('login-label');
+            label.style.color = '#ff3b30';
+            label.innerText = `SISTEMA BLOQUEADO: AGUARDE ${remaining}s`;
+
+            const timer = setInterval(() => {
+                remaining--;
+                if (remaining < 0) {
+                    clearInterval(timer);
+                    cooldownActive = false;
+                    setLockdownState(false);
+                    label.style.color = '#fff';
+                    label.innerText = "CONEXÃO SEGURA - OPERADOR:";
+                    saveLoginGuard(0);
+                    return;
+                }
+                label.style.color = '#ff3b30';
+                label.innerText = `SISTEMA BLOQUEADO: AGUARDE ${remaining}s`;
+            }, 1000);
+        }
+
+        function setLockdownState(lock) {
+            document.getElementById('login-user').disabled = lock;
+            document.getElementById('login-pass').disabled = lock;
+            document.getElementById('btn-val-knock').disabled = lock;
+            document.getElementById('btn-val-pattern').disabled = lock;
+            document.getElementById('btn-val-draw').disabled = lock;
+            document.getElementById('btn-clear-draw').disabled = lock;
+            
+            document.querySelectorAll('#login-modes-bar .mode-btn').forEach(btn => btn.disabled = lock);
+
+            const ex = document.getElementById('login-extra-container');
+            ex.style.pointerEvents = lock ? 'none' : '';
+            ex.style.opacity = lock ? '0.4' : '';
+        }
+
+        loadLoginGuard();
+
+        /* --- ENGINE DO LOCK PATTERN --- */
+        function setupPatternHandlers(canvasId) {
+            const canvas = document.getElementById(canvasId);
+            const ctx = canvas.getContext('2d');
+            let isDrawing = false;
+
+            patternNodes = [];
+            selectedPatternPath = [];
+            const offset = canvas.width / 4;
+            for (let r = 1; r <= 3; r++) {
+                for (let c = 1; c <= 3; c++) {
+                    patternNodes.push({ id: (r-1)*3 + c, x: c * offset, y: r * offset });
+                }
+            }
+
+            function drawPatternLayout() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                patternNodes.forEach(node => {
+                    ctx.beginPath();
+                    ctx.arc(node.x, node.y, 8, 0, Math.PI * 2);
+                    ctx.fillStyle = selectedPatternPath.includes(node.id) ? '#3b82f6' : '#333';
+                    ctx.fill();
+                });
+                if (selectedPatternPath.length > 0) {
+                    ctx.beginPath();
+                    ctx.strokeStyle = '#3b82f6';
+                    ctx.lineWidth = 4;
+                    let firstNode = patternNodes.find(n => n.id === selectedPatternPath[0]);
+                    ctx.moveTo(firstNode.x, firstNode.y);
+                    for (let i = 1; i < selectedPatternPath.length; i++) {
+                        let nextNode = patternNodes.find(n => n.id === selectedPatternPath[i]);
+                        ctx.lineTo(nextNode.x, nextNode.y);
+                    }
+                    ctx.stroke();
+                }
+            }
+
+            canvas.onmousedown = canvas.ontouchstart = (e) => {
+                if(cooldownActive) return;
+                isDrawing = true;
+                selectedPatternPath = [];
+                handleTrackMove(e);
+            };
+
+            canvas.onmousemove = canvas.ontouchmove = (e) => {
+                if (!isDrawing || cooldownActive) return;
+                e.preventDefault();
+                handleTrackMove(e);
+            };
+
+            canvas.onmouseup = canvas.ontouchend = canvas.onmouseleave = () => { isDrawing = false; };
+
+            function handleTrackMove(e) {
+                const pos = getPos(e, canvas);
+                patternNodes.forEach(node => {
+                    let dist = Math.sqrt((pos.x - node.x)**2 + (pos.y - node.y)**2);
+                    if (dist < 22) {
+                        if (!selectedPatternPath.includes(node.id)) {
+                            selectedPatternPath.push(node.id);
+                        }
+                    }
+                });
+                drawPatternLayout();
+            }
+            drawPatternLayout();
+        }
+
+        /* --- ENGINE DO KNOCK CODE --- */
+        function registerRegKnock(quadrant) {
+            regKnockPath.push(quadrant);
+        }
+        function clearRegKnocks() {
+            regKnockPath = [];
+        }
+        function registerLoginKnock(quadrant) {
+            if(cooldownActive) return;
+            loginKnockPath.push(quadrant);
+        }
+        function clearLoginKnocks() {
+            loginKnockPath = [];
+        }
+
+        /* --- CADASTRO SEQUENCIAL HÍBRIDO --- */
+        document.getElementById('password').addEventListener('keypress', async function(e) {
+            if(e.key === "Enter") {
+                const passValue = this.value.trim();
+                if (passValue.length > 0) {
+                    localStorage.setItem('os_pass', await hashPassword(passValue));
+                }
+                document.getElementById('reg-title').innerText = "KNOCK CODE (2/4):";
+                document.getElementById('reg-digit-container').style.display = "none";
+                document.getElementById('reg-knock-container').classList.add('visible');
+                clearRegKnocks();
+            }
+        });
+
+        async function saveRegisterKnock() {
+            if (regKnockPath.length < 3) {
+                alert("Código Knock muito curto. Defina pelo menos 3 batidas.");
+                return;
+            }
+            const uName = localStorage.getItem('os_user');
+            const encKnock = await encryptData(uName, JSON.stringify(regKnockPath));
+            localStorage.setItem("os_knock", encKnock);
+            goToRegisterStep3();
+        }
+
+        function skipRegisterKnock() { goToRegisterStep3(); }
+
+        function goToRegisterStep3() {
+            document.getElementById('reg-title').innerText = "LOCK PATTERN (3/4):";
+            document.getElementById('reg-knock-container').classList.remove('visible');
+            document.getElementById('reg-pattern-container').classList.add('visible');
+            setupPatternHandlers('reg-pattern-canvas');
+        }
+
+        async function saveRegisterPattern() {
+            if (selectedPatternPath.length < 3) {
+                alert("Padrão de segurança muito fraco. Conecte pelo menos 3 pontos.");
+                return;
+            }
+            const uName = localStorage.getItem('os_user');
+            const encPattern = await encryptData(uName, JSON.stringify(selectedPatternPath));
+            localStorage.setItem("os_pattern", encPattern);
+            goToRegisterStep4();
+        }
+
+        function skipRegisterPattern() { goToRegisterStep4(); }
+
+        function goToRegisterStep4() {
+            document.getElementById('reg-title').innerText = "ASSINATURA VISUAL (4/4):";
+            document.getElementById('reg-pattern-container').classList.remove('visible');
+            document.getElementById('reg-draw-container').classList.add('visible');
+            setupCanvasHandlers('reg-canvas');
+        }
+
+        /* --- VALIDAÇÕES DE LOGIN COM DECRIPTAÇÃO ASSÍNCRONA --- */
+        document.getElementById('login-pass').addEventListener('keypress', async function(e) {
+            if(e.key === 'Enter') {
+                if(cooldownActive) return;
+                const uInput = document.getElementById('login-user').value.trim();
+                const savedUser = localStorage.getItem('os_user');
+                const encryptedPass = localStorage.getItem('os_pass');
+                
+                if(uInput !== savedUser) {
+                    alert("FALHA NA AUTENTICAÇÃO:\nOperador ou credencial inválidos.");
+                    triggerLoginError('login-pass');
+                    checkLoginAttempts();
+                    return;
+                }
+
+                if(!encryptedPass) {
+                    alert("MÉTODO INDISPONÍVEL:\nEste usuário não configurou um Passcode.");
+                    triggerLoginError('login-pass');
+                    return;
+                }
+
+                const passOk = await verifyPassword(this.value.trim(), encryptedPass);
+                if(passOk) {
+                    if(encryptedPass.indexOf(PASS_PREFIX) !== 0) {
+                        localStorage.setItem('os_pass', await hashPassword(this.value.trim()));
+                    }
+                    startLogs();
+                } else {
+                    alert("FALHA NA AUTENTICAÇÃO:\nOperador ou credencial inválidos.");
+                    triggerLoginError('login-pass');
+                    checkLoginAttempts();
+                }
+            }
+        });
+
+        async function validateLoginKnock() {
+            if(cooldownActive) return;
+            const uInput = document.getElementById('login-user').value.trim();
+            const savedUser = localStorage.getItem('os_user');
+            const encryptedKnock = localStorage.getItem("os_knock");
+
+            if(uInput !== savedUser) {
+                alert("FALHA NA AUTENTICAÇÃO:\nOperador ou credencial inválidos.");
+                triggerLoginError('btn-val-knock');
+                checkLoginAttempts();
+                return;
+            }
+
+            if(!encryptedKnock) {
+                alert("MÉTODO INDISPONÍVEL:\nEste usuário não configurou um Knock Code.");
+                triggerLoginError('btn-val-knock');
+                return;
+            }
+
+            const decryptedKnockStr = await decryptData(uInput, encryptedKnock);
+            if(decryptedKnockStr && JSON.stringify(loginKnockPath) === decryptedKnockStr) {
+                startLogs();
+            } else {
+                alert("FALHA NA AUTENTICAÇÃO:\nA sequência Knock Code inserida está incorreta.");
+                triggerLoginError('btn-val-knock');
+                checkLoginAttempts();
+                clearLoginKnocks();
+            }
+        }
+
+        async function validateLoginPattern() {
+            if(cooldownActive) return;
+            const uInput = document.getElementById('login-user').value.trim();
+            const savedUser = localStorage.getItem('os_user');
+            const encryptedPattern = localStorage.getItem("os_pattern");
+
+            if(uInput !== savedUser) {
+                alert("FALHA NA AUTENTICAÇÃO:\nOperador ou credencial inválidos.");
+                triggerLoginError('login-pattern-canvas');
+                checkLoginAttempts();
+                return;
+            }
+
+            if(!encryptedPattern) {
+                alert("MÉTODO INDISPONÍVEL:\nEste usuário não configurou um Lock Pattern.");
+                triggerLoginError('login-pattern-canvas');
+                return;
+            }
+
+            const decryptedPatternStr = await decryptData(uInput, encryptedPattern);
+            if(decryptedPatternStr && JSON.stringify(selectedPatternPath) === decryptedPatternStr) {
+                startLogs();
+            } else {
+                alert("FALHA NA AUTENTICAÇÃO:\nO padrão de nós desenhado está incorreto.");
+                triggerLoginError('login-pattern-canvas');
+                checkLoginAttempts();
+                setupPatternHandlers('login-pattern-canvas');
+            }
+        }
+
+        async function validateLoginDraw() {
+            if(cooldownActive) return;
+            const uInput = document.getElementById('login-user').value.trim();
+            const savedUser = localStorage.getItem('os_user');
+            const encryptedDraw = localStorage.getItem("os_draw");
+
+            if(uInput !== savedUser) {
+                alert("FALHA NA AUTENTICAÇÃO:\nOperador ou credencial inválidos.");
+                triggerLoginError('login-canvas');
+                checkLoginAttempts();
+                return;
+            }
+
+            if(!encryptedDraw) {
+                alert("MÉTODO INDISPONÍVEL:\nEste usuário não possui assinatura visual registrada.");
+                triggerLoginError('login-canvas');
+                return;
+            }
+
+            const decryptedDrawStr = await decryptData(uInput, encryptedDraw);
+            if(!decryptedDrawStr) {
+                alert("FALHA CRÍTICA:\nIncapaz de decodificar a matriz vetorial do operador.");
+                triggerLoginError('login-canvas');
+                return;
+            }
+
+            const savedPattern = JSON.parse(decryptedDrawStr);
+            const currentPattern = normalizePoints(currentTrackedPoints);
+            const matchScore = calculateMatchPercentage(savedPattern, currentPattern);
+
+            if(matchScore >= 40) {
+                startLogs();
+            } else {
+                alert(`FALHA NA BIOMETRIA VETORIAL:\nSua assinatura obteve ${matchScore.toFixed(1)}% de precisão.\nTaxa mínima exigida pelo Kernel: 40.0%`);
+                triggerLoginError('login-canvas');
+                clearCanvas('login-canvas');
+                checkLoginAttempts();
+            }
+        }
+
+        function triggerLoginError(elementId) {
+            document.getElementById('login-user').classList.add('error');
+            const targetEl = document.getElementById(elementId);
+            if(targetEl) targetEl.classList.add('error');
+            
+            document.getElementById('login-hint').style.color = '#ff3b30';
+            document.getElementById('login-hint').innerText = "VETORES DE ACESSO OU CREDENCIAL INCORRETA.";
+            
+            setTimeout(() => {
+                document.getElementById('login-user').classList.remove('error');
+                if(targetEl) targetEl.classList.remove('error');
+            }, 300);
+        }
+
+        /* --- ENGINE GRÁFICA DA ASSINATURA VETORIAL --- */
+        function setupCanvasHandlers(canvasId) {
+            const canvas = document.getElementById(canvasId);
+            const ctx = canvas.getContext('2d');
+            let isDrawing = false;
+            
+            canvas.onmousedown = canvas.ontouchstart = (e) => {
+                if(cooldownActive) return;
+                isDrawing = true;
+                currentTrackedPoints = []; 
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.beginPath();
+                ctx.strokeStyle = "#3b82f6";
+                ctx.lineWidth = 3;
+                const pos = getPos(e, canvas);
+                ctx.moveTo(pos.x, pos.y);
+                currentTrackedPoints.push(pos);
+            };
+
+            canvas.onmousemove = canvas.ontouchmove = (e) => {
+                if (!isDrawing || cooldownActive) return;
+                e.preventDefault();
+                const pos = getPos(e, canvas);
+                ctx.lineTo(pos.x, pos.y);
+                ctx.stroke();
+                currentTrackedPoints.push(pos);
+            };
+
+            canvas.onmouseup = canvas.ontouchend = canvas.onmouseleave = () => { isDrawing = false; };
+        }
+
+        function getPos(e, canvas) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return { x: clientX - rect.left, y: clientY - rect.top };
+        }
+
+        function clearCanvas(canvasId) {
+            if(cooldownActive) return;
+            const canvas = document.getElementById(canvasId);
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            currentTrackedPoints = [];
+        }
+
+        /* Mapeamento de Localização Espacial Pura (Ignora velocidade de escrita/amostragem) */
+        function normalizePoints(points) {
+            if(points.length === 0) return [];
+            
+            // 1. Encontra a caixa delimitadora do desenho (Bounding Box)
+            let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+            points.forEach(p => {
+                if(p.x < minX) minX = p.x; if(p.x > maxX) maxX = p.x;
+                if(p.y < minY) minY = p.y; if(p.y > maxY) maxY = p.y;
+            });
+            const width = maxX - minX || 1; const height = maxY - minY || 1;
+            
+            // 2. Transforma em escala percentual/relativa de 0 a 100
+            let normalized = points.map(p => ({
+                x: ((p.x - minX) / width) * 100,
+                y: ((p.y - minY) / height) * 100
+            }));
+            
+            // 3. Amostragem baseada na distância percorrida (Mapeamento Geométrico Fixo)
+            let sampled = [];
+            const samplesTarget = 40;
+            
+            for(let i = 0; i < samplesTarget; i++) {
+                let percent = i / (samplesTarget - 1);
+                let idx = Math.min(Math.floor(percent * normalized.length), normalized.length - 1);
+                if(normalized[idx]) {
+                    sampled.push(normalized[idx]);
+                }
+            }
+            return sampled;
+        }
+
+        function calculateMatchPercentage(patternA, patternB) {
+            if(!patternA || !patternB || patternA.length === 0 || patternB.length === 0) return 0;
+            let totalDistance = 0;
+            let lengthToCompare = Math.min(patternA.length, patternB.length);
+            
+            for(let i = 0; i < lengthToCompare; i++) {
+                let dx = patternA[i].x - patternB[i].x;
+                let dy = patternA[i].y - patternB[i].y;
+                totalDistance += Math.sqrt(dx*dx + dy*dy);
+            }
+            let avgDistance = totalDistance / lengthToCompare;
+            
+            // Peso balanceado para conferir precisão com margem aceitável em telas mobile (1.3)
+            let accuracy = 100 - (avgDistance * 1.3); 
+            return Math.max(0, Math.min(100, accuracy));
+        }
+
+        /* --- OPERAÇÕES RESTANTES --- */
+        function wipeSystem() {
+            if(confirm("ATENÇÃO: Deseja apagar permanentemente o Kernel e o cache do usuário? Isso reiniciará o OS.")) {
+                localStorage.clear();
+                window.location.reload();
+            }
+        }
+
+        function openRecovery() {
+            changeScreen('recovery-step1');
+            document.getElementById('recovery-username').focus();
+        }
+
+        document.getElementById('recovery-username').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                if (this.value.trim() === localStorage.getItem('os_user')) {
+                    this.classList.remove('error');
+                    generateRecoveryChallenge();
+                } else {
+                    this.classList.add('error');
+                    document.getElementById('rec-user-hint').style.color = '#ff3b30';
+                    document.getElementById('rec-user-hint').innerText = "OPERADOR NÃO LOCALIZADO NO COFRE LOCAL.";
+                    setTimeout(() => this.classList.remove('error'), 300);
+                }
+            }
+        });
+
+        async function generateRecoveryChallenge() {
+            let encryptedTime = localStorage.getItem('os_creation_date');
+            const uName = localStorage.getItem('os_user');
+            let rawDate = "";
+
+            if (!encryptedTime) {
+                const d = new Date();
+                rawDate = `${d.getDate().toString().padStart(2, '0')}/${(d.getMonth() + 1).toString().padStart(2, '0')}/${d.getFullYear()}`;
+                const encDate = await encryptData(uName, rawDate);
+                localStorage.setItem('os_creation_date', encDate);
+            } else {
+                rawDate = await decryptData(uName, encryptedTime);
+                if (!rawDate) {
+                     const d = new Date();
+                     rawDate = `${d.getDate().toString().padStart(2, '0')}/${(d.getMonth() + 1).toString().padStart(2, '0')}/${d.getFullYear()}`;
+                }
+            }
+            correctDateString = rawDate;
+
+            let dateSet = new Set();
+            dateSet.add(correctDateString);
+
+            while(dateSet.size < 5) {
+                let randomDay = Math.floor(Math.random() * 28) + 1;
+                let randomMonth = Math.floor(Math.random() * 12) + 1;
+                let fakeDate = `${randomDay.toString().padStart(2, '0')}/${randomMonth.toString().padStart(2, '0')}/${correctDateString.split('/')[2] || 2026}`;
+                dateSet.add(fakeDate);
+            }
+
+            let finalOptions = Array.from(dateSet).sort(() => Math.random() - 0.5);
+            const container = document.getElementById('date-options-container');
+            container.innerHTML = "";
+            
+            finalOptions.forEach(date => {
+                const btn = document.createElement('button');
+                btn.className = 'date-option';
+                btn.innerText = date;
+                btn.onclick = function() { verifyRecoveryAnswer(date); };
+                container.appendChild(btn);
+            });
+
+            changeScreen('recovery-step2');
+        }
+
+        async function verifyRecoveryAnswer(selectedDate) {
+            if (selectedDate === correctDateString) {
+                // A recuperação não exibe nem entrega credenciais: só devolve o usuário à tela de login.
+                alert("VERIFICAÇÃO CONCLUÍDA!\n\nNenhuma senha é exibida por segurança.\nEntre com seus métodos de autenticação.");
+                openLogin();
+            } else {
+                alert("CHAVE TEMPORAL INCORRETA! Protocolo de segurança reiniciado.");
+                changeScreen('os-menu');
+            }
+        }
+
+        document.getElementById('username').addEventListener('keypress', async function(e) {
+            if (e.key === 'Enter') {
+                const nameValue = this.value.trim();
+                if (nameValue.length > 2) {
+                    this.classList.remove('error');
+                    localStorage.setItem('os_user', nameValue);
+                    
+                    const today = new Date();
+                    const formattedDate = `${today.getDate().toString().padStart(2, '0')}/${(today.getMonth() + 1).toString().padStart(2, '0')}/${today.getFullYear()}`;
+                    
+                    const encDate = await encryptData(nameValue, formattedDate);
+                    localStorage.setItem('os_creation_date', encDate);
+
+                    changeScreen('phase2b');
+
+                    let p = 0;
+                    const mid = setInterval(() => {
+                        p += 5;
+                        document.getElementById("fillMid").style.width = p + "%";
+                        if(p >= 100) {
+                            clearInterval(mid);
+                            changeScreen('phase2c');
+                        }
+                    }, 20);
+                } else {
+                    this.classList.add('error');
+                    document.getElementById('user-hint').style.color = '#ff3b30';
+                    document.getElementById('user-hint').innerText = "MÍNIMO 3 CARACTERES";
+                    setTimeout(() => this.classList.remove('error'), 300);
+                }
+            }
+        });
+
+        function startLogs() {
+            if (byId('phase3').classList.contains('active') || byId('phase4').classList.contains('active')) return;
+            clearLoginGuard();
+            sessionStorage.setItem('ghost_auth', 'ok');
+            changeScreen('phase3');
+            const container = document.getElementById('log-container');
+            container.innerHTML = "";
+            let current = 0;
+
+            function addLog() {
+                if (current < logData.length) {
+                    const entry = document.createElement('div');
+                    entry.className = 'log-entry';
+                    let text = logData[current];
+                    if(current === 0) text += ` [${getTargetOS()}]`;
+
+                    entry.innerHTML = `<span class="spinner"></span>${text}`;
+                    container.appendChild(entry);
+
+                    setTimeout(() => {
+                        entry.classList.add('done');
+                        current++;
+                        addLog();
+                    }, 400);
+                } else {
+                    setTimeout(startFinalPhase, 500);
+                }
+            }
+            addLog();
+        }
+
+        function startFinalPhase() {
+            changeScreen('phase4');
+            const user = localStorage.getItem('os_user') || "OPERATOR";
+            document.getElementById('user-welcome').innerText = "BEM-VINDO, " + user.toUpperCase();
+
+            let p2 = 0;
+            const targetOS = getTargetOS();
+
+            const int2 = setInterval(() => {
+                p2 += 2;
+                document.getElementById('fill2').style.width = p2 + "%";
+                if(p2 >= 100) {
+                    clearInterval(int2);
+                    // Se existir UI alternativa no localStorage, ela abre no lugar do os.html.
+                    GhostUI.open(targetOS);
+                }
+            }, 30);
+        }
+
+/* ================= MÉTODOS EXTRAS + BIOMETRIA ================= */
+const byId = id => document.getElementById(id);
+const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
+const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+const xKey = id => 'os_x_' + id;
+const BUILTIN = { digit: 'os_pass', knock: 'os_knock', pattern: 'os_pattern', draw: 'os_draw' };
+const hasAnyMethod = () => Object.values(BUILTIN).some(k => localStorage.getItem(k)) || EXTRAS.some(m => localStorage.getItem(xKey(m.id)));
+let curExtra = null, curHandle = null, regHandle = null, xi = -1;
+
+/* ---- Biometria (Capacitor) ---- */
+const capPlugins = () => (window.Capacitor && window.Capacitor.Plugins) || {};
+
+async function bioAvailable() {
+    const P = capPlugins();
+    try {
+        if (P.BiometricAuth) { const r = await P.BiometricAuth.checkBiometry(); return { ok: !!r.isAvailable, why: r.reason || 'nenhuma biometria cadastrada no aparelho' }; }
+        if (P.NativeBiometric) { const r = await P.NativeBiometric.isAvailable(); return { ok: !!r.isAvailable, why: 'nenhuma biometria cadastrada no aparelho' }; }
+    } catch (e) { return { ok: false, why: e.message || 'erro ao consultar o sensor' }; }
+    return { ok: false, why: 'plugin não encontrado (só funciona no app Capacitor)' };
+}
+
+async function bioVerify(reason) {
+    const P = capPlugins();
+    if (P.BiometricAuth) {
+        await P.BiometricAuth.authenticate({ reason, cancelTitle: 'Cancelar', allowDeviceCredential: false, androidTitle: 'GhostOS', androidSubtitle: reason });
+        return;
+    }
+    if (P.NativeBiometric) {
+        await P.NativeBiometric.verifyIdentity({ reason, title: 'GhostOS', subtitle: reason });
+        return;
+    }
+    throw new Error('plugin de biometria não encontrado');
+}
+
+/* ---- Catálogo de métodos ----
+   build(box, mode, submit) monta a interface e devolve { get(), reset(), destroy?() }
+   get() devolve texto (valor digitado) ou null se estiver incompleto
+   match(salvo, digitado) decide se confere */
+const EMOJIS = ['🔥','🌙','⭐','🍀','🐉','👻','🚀','💎','🎲','🦊','🌊','⚡','🎯','🔑','🍕','🎸'];
+const QUESTIONS = ['Nome do seu primeiro pet?', 'Cidade onde nasceu?', 'Comida favorita?', 'Rua onde cresceu?', 'Seu apelido de criança?', 'Filme favorito?'];
+
+const EXTRAS = [
+    { id: 'bio', label: 'Biometria', icon: '🧬', noUser: true,
+      hint: 'Digital ou reconhecimento facial do aparelho.',
+      build(box, mode, submit) {
+          let ok = false;
+          const info = mk('div', 'xhint', 'Verificando sensor...');
+          const b = mk('button', 'menu-btn', '[ USAR BIOMETRIA ]'); b.style.textAlign = 'center';
+          b.onclick = async () => {
+              try {
+                  await bioVerify(mode === 'reg' ? 'Ativar biometria no GhostOS' : 'Entrar no GhostOS');
+                  ok = true; info.textContent = '✅ Identidade confirmada';
+                  if (mode === 'login') submit();
+              } catch (e) { ok = false; info.textContent = '❌ ' + ((e && e.message) || 'Falha na verificação'); }
+          };
+          box.append(info, b);
+          bioAvailable().then(r => {
+              info.textContent = r.ok ? 'Sensor disponível' : '⚠️ ' + r.why;
+              b.disabled = !r.ok;
+              if (r.ok && mode === 'login') setTimeout(() => { if (box.isConnected && curHandle) b.click(); }, 300);
+          });
+          return { get: () => ok ? 'bio' : null, reset() { ok = false; } };
+      },
+      match: () => true },
+
+    { id: 'emoji', label: 'Emojis', icon: '🙂',
+      hint: 'Toque de 4 a 8 emojis em ordem.',
+      build(box, mode) {
+          let seq = [];
+          const row = mk('div', 'xrow', '—');
+          const paint = () => row.textContent = seq.map(() => '●').join(' ') || '—';
+          const grid = mk('div', 'xgrid');
+          const list = mode === 'login' ? [...EMOJIS].sort(() => Math.random() - 0.5) : EMOJIS;
+          list.forEach(e => {
+              const b = mk('button', 'xemo', e);
+              b.onclick = () => { if (seq.length < 8) { seq.push(e); paint(); } };
+              grid.append(b);
+          });
+          box.append(row, grid);
+          return { get: () => seq.length >= 4 ? JSON.stringify(seq) : null, reset() { seq = []; paint(); } };
+      },
+      match: (a, b) => a === b },
+
+    { id: 'rhythm', label: 'Ritmo', icon: '🥁',
+      hint: 'Toque um ritmo com pelo menos 4 toques.',
+      build(box) {
+          let t = [];
+          const pad = mk('div', 'xpad', 'TOQUE AQUI');
+          const info = mk('div', 'xhint', '0 toques');
+          pad.onpointerdown = () => {
+              t.push(performance.now());
+              info.textContent = t.length + ' toques';
+              pad.classList.add('hit'); setTimeout(() => pad.classList.remove('hit'), 90);
+          };
+          box.append(pad, info);
+          return {
+              get: () => t.length >= 4 ? JSON.stringify(t.slice(1).map((v, i) => Math.round(v - t[i]))) : null,
+              reset() { t = []; info.textContent = '0 toques'; }
+          };
+      },
+      match: (s, e) => {
+          const a = JSON.parse(s), b = JSON.parse(e);
+          return a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= Math.max(150, v * 0.35));
+      } },
+
+    { id: 'combo', label: 'Combinação', icon: '🎚️',
+      hint: 'Ajuste os 3 controles na sua combinação secreta.',
+      build(box) {
+          const v = [50, 50, 50], t = [false, false, false], sliders = [];
+          [0, 1, 2].forEach(i => {
+              const row = mk('div', 'xsl-row'), lab = mk('span', 'xsl-val', '--');
+              const s = mk('input', 'xsl'); s.type = 'range'; s.min = 0; s.max = 99; s.value = 50;
+              s.oninput = () => { v[i] = +s.value; t[i] = true; lab.textContent = s.value; };
+              sliders.push(s); row.append(s, lab); box.append(row);
+          });
+          return {
+              get: () => t.every(Boolean) ? JSON.stringify(v) : null,
+              reset() { sliders.forEach((s, i) => { s.value = 50; v[i] = 50; t[i] = false; }); box.querySelectorAll('.xsl-val').forEach(l => l.textContent = '--'); }
+          };
+      },
+      match: (s, e) => { const a = JSON.parse(s), b = JSON.parse(e); return a.every((x, i) => Math.abs(x - b[i]) <= 3); } },
+
+    { id: 'tilt', label: 'Inclinação', icon: '📱',
+      hint: 'Ative o sensor e incline o aparelho (mín. 4 movimentos). No PC, use as setas.',
+      build(box) {
+          let seq = [], base = null, armed = true;
+          const row = mk('div', 'xrow', '—');
+          const paint = () => row.textContent = seq.map(() => '●').join(' ') || '—';
+          const push = d => { if (seq.length < 10) { seq.push(d); paint(); } };
+          const onO = e => {
+              if (e.gamma == null) return;
+              if (!base) base = { g: e.gamma, b: e.beta };
+              const dg = e.gamma - base.g, db = e.beta - base.b;
+              if (Math.abs(dg) < 12 && Math.abs(db) < 12) { armed = true; return; }
+              if (!armed) return;
+              let d = null;
+              if (Math.abs(dg) >= Math.abs(db)) { if (dg > 30) d = 'R'; else if (dg < -30) d = 'L'; }
+              else { if (db > 30) d = 'D'; else if (db < -30) d = 'U'; }
+              if (d) { armed = false; push(d); }
+          };
+          const sens = mk('button', 'menu-btn', '[ ATIVAR SENSOR ]'); sens.style.textAlign = 'center';
+          sens.onclick = async () => {
+              try {
+                  if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) {
+                      const r = await DeviceOrientationEvent.requestPermission();
+                      if (r !== 'granted') throw new Error('negado');
+                  }
+                  base = null; window.addEventListener('deviceorientation', onO);
+                  sens.textContent = 'SENSOR ATIVO ✓';
+              } catch (e) { sens.textContent = 'SENSOR NEGADO'; }
+          };
+          const arrows = mk('div', 'xarrows');
+          [['⬅️', 'L'], ['⬆️', 'U'], ['⬇️', 'D'], ['➡️', 'R']].forEach(([txt, d]) => {
+              const b = mk('button', 'xemo', txt); b.onclick = () => push(d); arrows.append(b);
+          });
+          box.append(row, sens, arrows);
+          return {
+              get: () => seq.length >= 4 ? JSON.stringify(seq) : null,
+              reset() { seq = []; base = null; paint(); },
+              destroy() { window.removeEventListener('deviceorientation', onO); }
+          };
+      },
+      match: (a, b) => a === b },
+
+    { id: 'secret', label: 'Pergunta', icon: '❓',
+      hint: 'Responda à pergunta secreta.',
+      after: v => localStorage.setItem('os_x_secret_q', JSON.parse(v).q),
+      build(box, mode) {
+          let sel = null, qi = 0;
+          if (mode === 'reg') {
+              sel = mk('select', 'xsel');
+              QUESTIONS.forEach((q, i) => { const o = mk('option', '', q); o.value = i; sel.append(o); });
+              box.append(sel);
+          } else {
+              qi = +(localStorage.getItem('os_x_secret_q') || 0);
+              box.append(mk('div', 'xhint', QUESTIONS[qi]));
+          }
+          const inp = mk('input'); inp.type = 'password'; inp.placeholder = 'Resposta...'; inp.autocomplete = 'off';
+          box.append(inp);
+          return {
+              get: () => norm(inp.value).length >= 2 ? JSON.stringify({ q: sel ? +sel.value : qi, a: norm(inp.value) }) : null,
+              reset() { inp.value = ''; }
+          };
+      },
+      match: (s, e) => JSON.parse(s).a === JSON.parse(e).a }
+];
+
+/* ---- Barra de modos e abertura do login ---- */
+function buildModeBar() {
+    const bar = byId('login-modes-bar');
+    bar.querySelectorAll('.xmode').forEach(b => b.remove());
+    Object.keys(BUILTIN).forEach(k => { byId('btn-login-mode-' + k).style.display = localStorage.getItem(BUILTIN[k]) ? '' : 'none'; });
+    EXTRAS.forEach(m => {
+        if (!localStorage.getItem(xKey(m.id))) return;
+        const b = mk('button', 'mode-btn xmode', m.icon + ' ' + m.label.toUpperCase());
+        b.dataset.id = m.id; b.onclick = () => setLoginAuthMode(m.id);
+        bar.append(b);
+    });
+}
+
+function openLogin() {
+    changeScreen('menu-login');
+    buildModeBar();
+    const order = ['bio', 'digit', 'knock', 'pattern', 'draw'].concat(EXTRAS.map(m => m.id).filter(id => id !== 'bio'));
+    const first = order.find(id => localStorage.getItem(BUILTIN[id] || xKey(id)));
+    setLoginAuthMode(first || 'digit');
+    byId('login-user').focus();
+}
+
+function renderLoginExtra(m) {
+    const box = byId('login-extra-container'); box.innerHTML = '';
+    const area = mk('div'); area.style.width = '100%';
+    const clr = mk('button', 'clear-pad-btn', 'Limpar'); clr.onclick = () => curHandle.reset();
+    const go = mk('button', 'menu-btn', '[ ENTRAR ]'); go.style.cssText = 'text-align:center;margin-top:15px'; go.onclick = submitExtra;
+    box.append(mk('p', 'xhint', m.hint), area, clr, go);
+    curExtra = m;
+    curHandle = m.build(area, 'login', submitExtra);
+}
+
+async function submitExtra() {
+    if (cooldownActive || !curExtra) return;
+    const m = curExtra, saved = localStorage.getItem('os_user');
+    const uInput = byId('login-user').value.trim();
+    if (!m.noUser && uInput !== saved) {
+        alert("FALHA NA AUTENTICAÇÃO:\nOperador '" + (uInput || 'vazio') + "' não localizado no banco do sistema.");
+        triggerLoginError('login-extra-container'); checkLoginAttempts(); return;
+    }
+    const entered = curHandle.get();
+    if (entered === null) { alert('Entrada incompleta.'); return; }
+    const enc = localStorage.getItem(xKey(m.id));
+    const plain = enc ? await decryptData(saved, enc) : null;
+    if (plain !== null && m.match(plain, entered)) {
+        startLogs();
+    } else {
+        alert('FALHA NA AUTENTICAÇÃO:\n' + m.label + ' incorreto(a).');
+        triggerLoginError('login-extra-container'); checkLoginAttempts(); curHandle.reset();
+    }
+}
+
+/* ---- Cadastro: passos extras depois da assinatura ---- */
+async function saveRegisterDraw() {
+    if (currentTrackedPoints.length < 6) {
+        alert("ASSINATURA INVÁLIDA:\nO traço estrutural foi muito curto. Desenhe uma assinatura clara no painel.");
+        return;
+    }
+    const uName = localStorage.getItem('os_user');
+    localStorage.setItem('os_draw', await encryptData(uName, JSON.stringify(normalizePoints(currentTrackedPoints))));
+    startExtraSteps();
+}
+function skipRegisterDraw() { startExtraSteps(); }
+
+function startExtraSteps() {
+    byId('reg-digit-container').style.display = 'none';
+    ['knock', 'pattern', 'draw'].forEach(k => byId('reg-' + k + '-container').classList.remove('visible'));
+    byId('reg-extra-container').classList.add('visible');
+    xi = -1; nextExtra();
+}
+
+function nextExtra() {
+    if (regHandle && regHandle.destroy) regHandle.destroy();
+    regHandle = null; xi++;
+    if (xi >= EXTRAS.length) { byId('reg-extra-container').classList.remove('visible'); validateFinalRegistration(); return; }
+    const m = EXTRAS[xi];
+    byId('reg-title').innerText = m.label.toUpperCase() + ' (EXTRA ' + (xi + 1) + '/' + EXTRAS.length + '):';
+    const box = byId('reg-extra-container'); box.innerHTML = '';
+    const area = mk('div'); area.style.width = '100%';
+    const clr = mk('button', 'clear-pad-btn', 'Limpar'); clr.onclick = () => regHandle.reset();
+    const row = mk('div'); row.style.cssText = 'display:flex;gap:10px;width:100%;margin-top:15px';
+    const skip = mk('button', 'menu-btn', '[ PULAR ]'); skip.style.cssText = 'text-align:center;flex:1'; skip.onclick = nextExtra;
+    const save = mk('button', 'menu-btn', '[ SALVAR ]'); save.style.cssText = 'text-align:center;flex:1;border-color:#3b82f6'; save.onclick = saveExtra;
+    row.append(skip, save);
+    box.append(mk('p', 'xhint', m.hint), area, clr, row);
+    regHandle = m.build(area, 'reg', () => {});
+}
+
+async function saveExtra() {
+    const m = EXTRAS[xi], v = regHandle.get();
+    if (v === null) { alert('Entrada incompleta ou curta demais para "' + m.label + '".'); return; }
+    localStorage.setItem(xKey(m.id), await encryptData(localStorage.getItem('os_user'), v));
+    if (m.after) m.after(v);
+    nextExtra();
+}
+
+function validateFinalRegistration() {
+    if (!hasAnyMethod()) {
+        alert('Erro de Segurança: Você precisa definir pelo menos um dos métodos!');
+        window.location.reload();
+        return;
+    }
+    startLogs();
+}
+    </script>
+</body>
+</html>

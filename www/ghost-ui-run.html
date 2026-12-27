@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>GhostOS - Verificando UI alternativa...</title>
+<style>
+    * { box-sizing: border-box; }
+    body {
+        margin: 0; height: 100vh; display: flex; align-items: center; justify-content: center;
+        background: #050505; color: #e8f4ff; font-family: 'Consolas', 'Monaco', monospace;
+        text-align: center; overflow: hidden;
+    }
+    .boot { font-size: 12px; letter-spacing: 3px; color: #6fd8ff; }
+    .boot .dot { display: inline-block; animation: blink 1s steps(2, start) infinite; }
+    @keyframes blink { 100% { opacity: 0; } }
+</style>
+</head>
+<body>
+<div class="boot">SUPERGREP: VERIFICANDO INTERFACE ALTERNATIVA<span class="dot">...</span></div>
+
+<!-- ============================================================
+     GHOSTUI RUNNER / RECUPERAÇÃO
+     Lê o HTML guardado em localStorage (chave ghost_os_custom_ui),
+     analisa com o SuperGrep antes de executar e roda essa interface
+     vigiando se ela funciona.
+     Com sinalizações do SuperGrep, bloqueia e mostra o relatório com:
+       - voltar para a interface original (os.html)
+       - executar mesmo assim (quarentena consciente)
+     Se ela não consegue operar, mostra a tela de erro e oferece:
+       - voltar para a interface original (os.html)
+       - recarregar a alternativa
+     ============================================================ -->
+<script src="ghost-lock.js"></script>
+<script src="SuperGrep/supergrep-web.js"></script>
+<script src="ghost-ui-loader.js"></script>
+<script>
+(function () {
+    'use strict';
+
+    var FAILS_KEY = 'ghost_ui_fails';      // falhas seguidas
+    var MAX_FAILS = 3;                     // depois disso não tenta mais sozinho
+    var CHECK_MS = 4000;                   // tempo para a UI provar que funciona
+    var failed = false;
+
+    function bumpFails() {
+        var n = 0;
+        try { n = parseInt(localStorage.getItem(FAILS_KEY) || '0', 10) || 0; } catch (e) {}
+        try { localStorage.setItem(FAILS_KEY, String(n + 1)); } catch (e) {}
+        return n + 1;
+    }
+    function clearFails() { try { localStorage.setItem(FAILS_KEY, '0'); } catch (e) {} }
+    function fails() { try { return parseInt(localStorage.getItem(FAILS_KEY) || '0', 10) || 0; } catch (e) { return 0; } }
+
+    function escapeHTML(v) {
+        return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+            return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+        });
+    }
+
+    function goOriginal() {
+        GhostUI.clear();   // apaga a UI alternativa: o OS volta ao normal
+        clearFails();
+        location.replace(GhostUI.fallbackOS());
+    }
+
+    // Tela de erro. Usa estilo próprio, porque o CSS da alternativa pode ter quebrado.
+    function showError(titulo, aviso, detalhe) {
+        if (failed === 'shown') return;
+        failed = 'shown';
+
+        var doc = document;
+        doc.documentElement.innerHTML = '' +
+            '<head><meta charset="utf-8">' +
+            '<meta name="viewport" content="width=device-width, initial-scale=1.0">' +
+            '<title>GhostOS - Falha na UI alternativa</title></head>' +
+            '<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;' +
+            'background:radial-gradient(circle at 50% 20%,#2a0b0b,#050505 70%);color:#f2f2f2;' +
+            'font-family:Consolas,Monaco,monospace;padding:24px;">' +
+            '<div style="width:100%;max-width:460px;text-align:center;">' +
+            '<div style="font-size:10px;letter-spacing:4px;color:#ff6b6b;">GHOSTOS // RECUPERAÇÃO</div>' +
+            '<h1 style="font-size:20px;letter-spacing:2px;margin:14px 0 18px;color:#fff;">' + escapeHTML(titulo) + '</h1>' +
+            '<p style="font-size:13px;line-height:1.7;color:#c9c9c9;margin:0 0 18px;">' + escapeHTML(aviso) + '</p>' +
+            (detalhe ? '<pre style="text-align:left;font-size:11px;line-height:1.6;color:#ff9b9b;' +
+                'background:#150708;border:1px solid #4a1414;border-radius:8px;padding:12px;' +
+                'white-space:pre-wrap;word-break:break-word;margin:0 0 22px;">' + escapeHTML(detalhe) + '</pre>' : '') +
+            '<button id="gb-back" style="display:block;width:100%;padding:14px;margin-bottom:10px;cursor:pointer;' +
+            'font-family:inherit;font-size:12px;letter-spacing:1px;color:#04121a;background:#6fd8ff;' +
+            'border:0;border-radius:8px;">VOLTAR PARA A INTERFACE ORIGINAL</button>' +
+            '<button id="gb-retry" style="display:block;width:100%;padding:14px;cursor:pointer;' +
+            'font-family:inherit;font-size:12px;letter-spacing:1px;color:#e8f4ff;background:transparent;' +
+            'border:1px solid #35506b;border-radius:8px;">TENTAR RECARREGAR A ALTERNATIVA</button>' +
+            '<p style="font-size:10px;line-height:1.6;color:#777;margin:18px 0 0;">' +
+            'Voltar para a original apaga a interface alternativa do localStorage. ' +
+            'Depois você pode instalar outra.</p>' +
+            '</div></body>';
+
+        doc.getElementById('gb-back').onclick = goOriginal;
+        doc.getElementById('gb-retry').onclick = function () { location.reload(); };
+    }
+
+    // Falha: conta e mostra a tela de erro.
+    function fail(titulo, aviso, detalhe) {
+        if (failed) return;
+        failed = true;
+        bumpFails();
+        showError(titulo, aviso, detalhe);
+    }
+
+    // Tela do SuperGrep: mostra o relatório e bloqueia a execução.
+    // Agrupa sinalizações iguais (ex.: vários onclick na mesma tag) para o
+    // relatório ficar legível mesmo em UIs grandes.
+    function showScanReport(relatorio, html) {
+        if (failed) return;
+        failed = 'shown';
+
+        var achados = Array.isArray(relatorio.findings) ? relatorio.findings : [];
+        var total = achados.length;
+        var contagem = (typeof relatorio.issuesFound === 'number') ? relatorio.issuesFound : total;
+
+        // Ordem de apresentação: o mais grave primeiro.
+        var ordem = { obfuscation: 0, url: 1, function: 2, attribute: 3 };
+        var rotulos = {
+            attribute: 'atributo(s) perigoso(s)',
+            function: 'função(ões) JS suspeita(s)',
+            obfuscation: 'código(s) ofuscado(s)',
+            url: 'URL(s) perigosa(s)'
+        };
+
+        var grupos = [];
+        var indice = {};
+        achados.forEach(function (f) {
+            var kind = f.kind || 'other';
+            var titulo = String(f.title || kind);
+            var chave = kind + '\u0000' + titulo;
+            var g = indice[chave];
+            if (!g) {
+                g = { kind: kind, title: titulo, count: 0, details: [], extras: 0 };
+                indice[chave] = g;
+                grupos.push(g);
+            }
+            g.count++;
+            if (f.detail) {
+                var det = String(f.detail);
+                if (g.details.indexOf(det) === -1) {
+                    if (g.details.length < 2) g.details.push(det);
+                    else g.extras++;
+                }
+            }
+        });
+
+        grupos.sort(function (a, b) {
+            var oa = ordem.hasOwnProperty(a.kind) ? ordem[a.kind] : 9;
+            var ob = ordem.hasOwnProperty(b.kind) ? ordem[b.kind] : 9;
+            return oa - ob;
+        });
+
+        // Resumo por categoria.
+        var porCategoria = {};
+        achados.forEach(function (f) {
+            var k = f.kind || 'other';
+            porCategoria[k] = (porCategoria[k] || 0) + 1;
+        });
+        var resumo = Object.keys(porCategoria).sort(function (a, b) {
+            return (ordem.hasOwnProperty(a) ? ordem[a] : 9) - (ordem.hasOwnProperty(b) ? ordem[b] : 9);
+        }).map(function (k) {
+            return porCategoria[k] + ' ' + (rotulos[k] || 'sinalização(ões)');
+        }).join(' · ');
+
+        var maxGrupos = 60;
+        var linhas = '';
+        grupos.slice(0, maxGrupos).forEach(function (g) {
+            var selo = g.count > 1 ? '<span class="sg-count">×' + g.count + '</span>' : '';
+            var detalhes = g.details.map(function (d) {
+                return '<div class="sg-detail">' + escapeHTML(d) + '</div>';
+            }).join('');
+            if (g.extras > 0) {
+                detalhes += '<div class="sg-detail sg-more">… e mais ' + g.extras + ' exemplo(s) diferente(s).</div>';
+            }
+            linhas += '<div class="sg-row"><div class="sg-title">' + escapeHTML(g.title) + ' ' + selo + '</div>' + detalhes + '</div>';
+        });
+        if (grupos.length > maxGrupos) {
+            linhas += '<div class="sg-row sg-more">… e mais ' + (grupos.length - maxGrupos) + ' grupo(s).</div>';
+        }
+
+        var css =
+            '*{box-sizing:border-box;}' +
+            'body{margin:0;min-height:100vh;display:flex;justify-content:center;' +
+            'background:radial-gradient(circle at 50% 20%,#2b1c05,#050505 70%);color:#f2f2f2;' +
+            'font-family:Consolas,Monaco,monospace;padding:24px 16px;}' +
+            '.sg-wrap{width:100%;max-width:480px;text-align:center;}' +
+            '.sg-kicker{font-size:10px;letter-spacing:4px;color:#ffb347;}' +
+            '.sg-h1{font-size:18px;letter-spacing:2px;line-height:1.35;margin:14px 0 12px;color:#fff;}' +
+            '.sg-lead{font-size:13px;line-height:1.7;color:#dddddd;margin:0 0 12px;}' +
+            '.sg-summary{font-size:10px;line-height:1.7;color:#ffd58a;background:#1c1206;border:1px solid #4a3414;' +
+            'border-radius:8px;padding:8px 12px;margin:0 0 14px;word-break:break-word;}' +
+            '.sg-btn{display:block;width:100%;padding:14px;margin-bottom:10px;cursor:pointer;font-family:inherit;' +
+            'font-size:12px;letter-spacing:1px;border-radius:8px;}' +
+            '.sg-btn-main{color:#1a1204;background:#ffb347;border:0;}' +
+            '.sg-btn-force{color:#ffd9a0;background:transparent;border:1px solid #5a3d16;}' +
+            '.sg-note{font-size:10px;line-height:1.6;color:#8f7f66;margin:6px 0 18px;}' +
+            '.sg-details-title{font-size:10px;letter-spacing:2px;color:#ffb347;margin:0 0 8px;text-align:left;}' +
+            '.sg-box{text-align:left;font-size:10px;color:#ccc;background:#150d04;border:1px solid #4a3414;' +
+            'border-radius:8px;padding:2px 12px;}' +
+            '.sg-row{padding:8px 0;border-bottom:1px solid #3a2a12;}' +
+            '.sg-row:last-child{border-bottom:0;}' +
+            '.sg-title{font-size:11px;color:#ffd58a;line-height:1.5;word-break:break-word;}' +
+            '.sg-count{display:inline-block;font-size:10px;color:#1a1204;background:#ffb347;border-radius:999px;' +
+            'padding:0 6px;margin-left:4px;line-height:1.6;}' +
+            '.sg-detail{margin-top:3px;color:#d8b98a;font-size:10px;line-height:1.6;word-break:break-word;}' +
+            '.sg-more{color:#9a8a6a;}';
+
+        document.documentElement.innerHTML = '' +
+            '<head><meta charset="utf-8">' +
+            '<meta name="viewport" content="width=device-width, initial-scale=1.0">' +
+            '<title>GhostOS - SuperGrep</title>' +
+            '<style>' + css + '</style></head>' +
+            '<body><div class="sg-wrap">' +
+            '<div class="sg-kicker">GHOSTOS // SUPERGREP</div>' +
+            '<h1 class="sg-h1">INTERFACE ALTERNATIVA BLOQUEADA</h1>' +
+            '<p class="sg-lead">O SuperGrep encontrou <strong>' + escapeHTML(contagem) + '</strong> sinalização(ões) no HTML guardado. A interface não foi executada.</p>' +
+            (resumo ? '<div class="sg-summary">' + escapeHTML(resumo) + '</div>' : '') +
+            '<button id="gb-back" class="sg-btn sg-btn-main">VOLTAR PARA O OS.HTML</button>' +
+            '<button id="gb-force" class="sg-btn sg-btn-force">EXECUTAR MESMO ASSIM</button>' +
+            '<p class="sg-note">Executar mesmo assim ignora o bloqueio e roda a interface com autorização total. ' +
+            'Use só se você confia no HTML. Voltar para o os.html apaga a interface alternativa.</p>' +
+            (linhas ? '<div class="sg-details-title">DETALHES (' + grupos.length + ' GRUPO(S), ' + total + ' SINALIZAÇÃO(ÕES))</div><div class="sg-box">' + linhas + '</div>' : '') +
+            '</div></body>';
+
+        document.getElementById('gb-back').onclick = goOriginal;
+        document.getElementById('gb-force').onclick = function () {
+            failed = false;
+            executar(true, html);
+        };
+    }
+
+    // A UI alternativa pode chamar window.GhostUI.fail('motivo') se não puder seguir.
+    GhostUI.fail = function (motivo) {
+        fail('A INTERFACE ALTERNATIVA PAROU',
+            'O código guardado no localStorage avisou que não consegue continuar.',
+            String(motivo || 'sem detalhes'));
+    };
+
+    // Vigia erros de script e promessas soltas.
+    window.addEventListener('error', function (e) {
+        if (failed) return;
+        var onde = e.filename ? ' (' + String(e.filename).split('/').pop() + ':' + e.lineno + ')' : '';
+        fail('ERRO NA INTERFACE ALTERNATIVA',
+            'A interface guardada no localStorage deu um erro e o sistema parou de operar.',
+            String(e.message || 'erro desconhecido') + onde);
+    });
+    window.addEventListener('unhandledrejection', function (e) {
+        if (failed) return;
+        var r = e.reason;
+        fail('ERRO NA INTERFACE ALTERNATIVA',
+            'Uma tarefa da interface alternativa falhou e ninguém tratou o erro.',
+            String((r && r.message) || r || 'promessa rejeitada'));
+    });
+
+    // 0) Sistema bloqueado? O código alternativo só roda com login válido.
+    if (sessionStorage.getItem('ghost_auth') !== 'ok') {
+        failed = 'shown';
+        document.documentElement.innerHTML =
+            '<head><meta charset="utf-8">' +
+            '<meta name="viewport" content="width=device-width, initial-scale=1.0">' +
+            '<title>GhostOS - Sistema bloqueado</title></head>' +
+            '<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;' +
+            'background:radial-gradient(circle at 50% 20%,#07263a,#050505 70%);color:#e8f4ff;' +
+            'font-family:Consolas,Monaco,monospace;padding:24px;text-align:center;">' +
+            '<div style="max-width:420px;">' +
+            '<div style="font-size:10px;letter-spacing:4px;color:#00a2ff;">GHOSTOS // TRAVA</div>' +
+            '<h1 style="font-size:20px;letter-spacing:2px;margin:14px 0 16px;">SISTEMA BLOQUEADO</h1>' +
+            '<p style="font-size:13px;line-height:1.8;color:#b9cdd9;margin:0 0 20px;">' +
+            'A interface alternativa só roda com o login válido. Entre com sua senha para continuar.</p>' +
+            '<button id="gb-unlock" style="width:100%;padding:14px;border:0;border-radius:8px;cursor:pointer;' +
+            'background:#00a2ff;color:#001018;font-family:inherit;font-size:12px;letter-spacing:1px;">' +
+            'FAZER LOGIN</button></div></body>';
+        document.getElementById('gb-unlock').onclick = function () {
+            location.href = 'login.html';
+        };
+        return;
+    }
+
+    // 1) Não tem nada guardado? Volta para o OS normal.
+    if (!GhostUI.has()) {
+        location.replace(GhostUI.fallbackOS());
+        return;
+    }
+
+    // 2) Já falhou demais seguidas? Não tenta de novo sozinho.
+    if (fails() >= MAX_FAILS) {
+        failed = true;
+        showError('A INTERFACE ALTERNATIVA NÃO INICIA',
+            'Ela falhou ' + fails() + ' vezes seguidas. Para não travar o aparelho, o sistema parou aqui.',
+            'Escolha abaixo: voltar para a interface original, ou tentar recarregar mais uma vez.');
+        return;
+    }
+
+    // 3) SuperGrep: GhostUI.apply analisa o HTML antes de executar.
+    var htmlAlternativa = GhostUI.getHTML();
+    var aplicou = false;
+    try {
+        aplicou = GhostUI.apply(false, htmlAlternativa);
+    } catch (e) {
+        fail('A INTERFACE ALTERNATIVA NÃO CARREGOU',
+            'O HTML guardado no localStorage quebrou enquanto era montado na tela.',
+            String((e && e.message) || e));
+        return;
+    }
+
+    if (!aplicou) {
+        // Bloqueada: busca o relatório para mostrar na tela.
+        var relatorio = GhostUI.scan(htmlAlternativa);
+        if (!relatorio.available) {
+            fail('SUPERGREP NÃO CONSEGUIU ANALISAR',
+                'Sem o firewall, o HTML guardado não é executado.',
+                String(relatorio.reason || 'motor do SuperGrep indisponível'));
+            return;
+        }
+        if (relatorio.issuesFound > 0) {
+            showScanReport(relatorio, htmlAlternativa);
+            return;
+        }
+        location.replace(GhostUI.fallbackOS());
+        return;
+    }
+
+    // 4) Sem sinalizações: a UI já está rodando; vigia se ela funciona.
+    vigiarUI();
+
+    // Aplica a UI (sem forçar, o SuperGrep precisa aprovar) e vigia.
+    function executar(forcar, html) {
+        var ok = false;
+        try {
+            ok = GhostUI.apply(forcar === true, html);
+        } catch (e) {
+            fail('A INTERFACE ALTERNATIVA NÃO CARREGOU',
+                'O HTML guardado no localStorage quebrou enquanto era montado na tela.',
+                String((e && e.message) || e));
+            return;
+        }
+        if (!ok) {
+            if (!failed) location.replace(GhostUI.fallbackOS());
+            return;
+        }
+        vigiarUI();
+    }
+
+    function vigiarUI() {
+        // Verifica se ela realmente ficou em pé: tela com algo visível.
+        setTimeout(function () {
+            if (failed) return;
+            var body = document.body;
+            var elementos = body ? body.querySelectorAll('*').length : 0;
+            var texto = body ? (body.innerText || '').trim() : '';
+            var midia = body ? body.querySelector('canvas,img,video,svg,iframe') : null;
+
+            if (!body || elementos === 0 || (texto === '' && !midia)) {
+                fail('A INTERFACE ALTERNATIVA FICOU VAZIA',
+                    'Ela carregou, mas não mostrou nada na tela. Sem tela não dá para operar.',
+                    'elementos: ' + elementos + ' | texto: ' + (texto.length ? texto.length + ' caracteres' : 'nenhum'));
+                return;
+            }
+
+            clearFails();  // funcionou: zera o contador de falhas
+        }, CHECK_MS);
+    }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>GhostOS - Último arquivo de desbloqueio</title>
+<style>
+    * { box-sizing: border-box; }
+    body {
+        margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+        font-family: 'Consolas', 'Monaco', monospace; padding: 24px; color: #eef7ff;
+        background: radial-gradient(circle at 50% 15%, #052a1c, #050505 70%);
+    }
+    body.broken { background: radial-gradient(circle at 50% 15%, #2a0707, #050505 70%); }
+    .box { width: 100%; max-width: 460px; text-align: center; }
+    .tag { font-size: 10px; letter-spacing: 4px; color: #00e08a; }
+    .broken .tag { color: #ff5c5c; }
+    h1 { font-size: 20px; letter-spacing: 2px; margin: 14px 0 16px; }
+    p { font-size: 13px; line-height: 1.8; color: #b9d3c9; margin: 0 0 16px; }
+    .broken p { color: #d3b9b9; }
+    .stamp {
+        display: inline-block; margin: 6px 0 20px; padding: 10px 18px; border-radius: 999px;
+        font-size: 10px; letter-spacing: 3px; color: #04121a; background: #00e08a;
+    }
+    .broken .stamp { background: #ff5c5c; color: #200404; }
+    code { font-size: 11px; color: #7fb3a1; word-break: break-all; }
+    .broken code { color: #c08888; }
+    button {
+        width: 100%; padding: 14px; margin-top: 20px; cursor: pointer; border: 0; border-radius: 8px;
+        background: #00e08a; color: #04121a; font-family: inherit; font-size: 12px; letter-spacing: 1px;
+    }
+    .broken button { background: transparent; border: 1px solid #5d2a2a; color: #ffb3b3; }
+</style>
+</head>
+<body>
+<div class="box" id="box">
+    <div class="tag">GHOSTOS // ÚLTIMO ARQUIVO</div>
+    <h1 id="titulo">VERIFICANDO...</h1>
+    <div class="stamp" id="stamp">AGUARDE</div>
+    <p id="texto"></p>
+    <code id="detalhe"></code>
+    <div id="acoes"></div>
+</div>
+
+<!-- ============================================================
+     ÚLTIMO ARQUIVO DO DESBLOQUEIO
+     Se existir a senha salva (texto fora SHA-256) E a chave fixa,
+     o sistema está DESBLOQUEADO.
+     Se existir a senha salva mas NÃO existir a chave fixa,
+     o sistema QUEBRA: marca o estado, avisa o usuário e o index
+     não inicia mais (apenas limpeza resolve).
+     Se não existir senha salva, também QUEBRA.
+     ============================================================ -->
+<script src="ghost-lock.js"></script>
+<script>
+(function () {
+    'use strict';
+
+    var titulo = document.getElementById('titulo');
+    var stamp = document.getElementById('stamp');
+    var texto = document.getElementById('texto');
+    var detalhe = document.getElementById('detalhe');
+    var acoes = document.getElementById('acoes');
+
+    function aberto() {
+        document.title = 'GhostOS - Sistema desbloqueado';
+        stamp.textContent = 'DESBLOQUEADO';
+        titulo.textContent = 'SISTEMA DESBLOQUEADO';
+        texto.textContent = 'A chave fixa foi verificada e os hashes salvos conferem. ' +
+            'O cofre está aberto e o GhostOS pode iniciar.';
+        detalhe.textContent = 'ghost_unlock_pass: hash válido | ghost_fixed_key: hash válido | 25 chaves no cofre';
+
+        var b = document.createElement('button');
+        b.textContent = 'ENTRAR NO GHOSTOS';
+        // Desbloquear o cofre não concede sessão: o login com senha continua obrigatório.
+        b.onclick = function () {
+            window.location.href = 'login.html';
+        };
+        acoes.appendChild(b);
+    }
+
+    function quebrado() {
+        document.body.classList.add('broken');
+        document.title = 'GhostOS - Sistema quebrado';
+        stamp.textContent = 'QUEBRADO';
+        titulo.textContent = 'SISTEMA QUEBRADO';
+        texto.innerHTML = 'Este arquivo foi aberto sem a senha salva no localStorage, ou a senha está presente mas a chave fixa está ausente. ' +
+            'Por segurança, o GhostOS travou: o index.html não inicia mais.';
+        detalhe.textContent = 'ghost_unlock_pass: presente ou ausente | ghost_fixed_key: ausente | ghost_lock_broken: 1';
+
+        var b = document.createElement('button');
+        b.textContent = 'FECHAR ESTA JANELA';
+        b.onclick = function () { window.close(); };
+        acoes.appendChild(b);
+
+        GhostLock.breakSystem();
+
+        // O index se encerra sozinho: tenta fechar a janela.
+        setTimeout(function () { window.close(); }, 2500);
+    }
+
+    // Se a senha salva existe e não é SHA-256 E a chave fixa também está salva: desbloqueado.
+    if (GhostLock.isUnlocked()) {
+        GhostLock.clearBroken();
+        aberto();
+    } else if (GhostLock.isMasterWithoutFixed()) {
+        // Senha mestra salva mas chave fixa ausente: quebrado.
+        quebrado();
+    } else {
+        // Nenhuma das duas: quebrado (não iniciou ainda).
+        quebrado();
+    }
+})();
+</script>
+</body>
+</html>
