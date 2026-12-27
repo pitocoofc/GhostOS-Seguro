@@ -132,6 +132,19 @@ if (sessionStorage.getItem('ghost_auth') !== 'ok') {
     text-shadow: 0 0 20px rgba(255, 77, 109, 0.6);
     margin-bottom: 24px;
   }
+
+  /* Celular na horizontal (paisagem): jogo em tela toda e menus compactos */
+  @media (orientation: landscape) {
+    .overlay { padding: 10px 16px; }
+    .title { font-size: 30px; margin-bottom: 2px; }
+    .subtitle { font-size: 13px; margin-bottom: 10px; }
+    .instructions { font-size: 12px; line-height: 1.5; margin-bottom: 12px; max-width: 520px; }
+    .gameover-title { font-size: 26px; margin-bottom: 8px; }
+    .best { font-size: 12px; margin-bottom: 12px; }
+    .score-final { font-size: 18px; margin-bottom: 4px; }
+    .score-final span { font-size: 34px; margin-top: 2px; }
+    .btn { padding: 11px 38px; font-size: 16px; }
+  }
 </style>
 </head>
 <body>

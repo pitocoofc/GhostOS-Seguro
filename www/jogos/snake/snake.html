@@ -192,6 +192,19 @@ if (sessionStorage.getItem('ghost_auth') !== 'ok') {
     .dpad .dpad-btn { width: 48px; height: 48px; }
     .game-container { gap: 6px; padding: 8px; }
   }
+
+  /* Celular na horizontal (paisagem): placar à esquerda, tabuleiro no centro, controles à direita */
+  @media (orientation: landscape) {
+    .game-container { display: grid; grid-template-columns: 132px auto 150px; grid-template-rows: auto 1fr; column-gap: 12px; row-gap: 6px; padding: 6px 10px; align-items: center; justify-content: center; }
+    .game-header { grid-column: 1; grid-row: 1; width: 132px; max-width: none; flex-direction: column; align-items: flex-start; gap: 4px; align-self: end; }
+    .game-title { font-size: 18px; }
+    .score-row { grid-column: 1; grid-row: 2; width: 132px; max-width: none; flex-direction: column; gap: 2px; align-self: start; font-size: 13px; }
+    .canvas-wrap { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+    .toolbar { grid-column: 3; grid-row: 1; width: 150px; max-width: none; align-self: end; flex-wrap: wrap; gap: 6px; }
+    .dpad { grid-column: 3; grid-row: 2; align-self: start; grid-template-columns: 44px 44px 44px; grid-template-rows: 44px 44px 44px; gap: 5px; margin: 0; }
+    .dpad .dpad-btn { width: 44px; height: 44px; }
+    .hint { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -395,7 +408,10 @@ if (sessionStorage.getItem('ghost_auth') !== 'ok') {
 
   function resizeCanvas() {
     tileCount = gridSize;
-    const size = Math.min(window.innerWidth - 32, 400, window.innerHeight * 0.45);
+    const paisagem = window.innerWidth > window.innerHeight;
+    const size = paisagem
+      ? Math.max(160, Math.min(window.innerHeight - 16, window.innerWidth - 320, 400))
+      : Math.min(window.innerWidth - 32, 400, window.innerHeight * 0.45);
     canvas.width = size; canvas.height = size;
   }
 
@@ -680,7 +696,8 @@ if (sessionStorage.getItem('ghost_auth') !== 'ok') {
   }, {passive:true});
   document.querySelector('.dpad').addEventListener('touchmove', (e) => e.preventDefault(), {passive:false});
 
-  window.addEventListener('resize', () => { if (!isPlaying) resizeCanvas(); draw(); });
+  window.addEventListener('resize', () => { resizeCanvas(); draw(); });
+  window.addEventListener('orientationchange', () => setTimeout(() => { resizeCanvas(); draw(); }, 150));
 
   loadSettings(); resizeCanvas(); draw();
 })();

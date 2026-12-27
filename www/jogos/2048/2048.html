@@ -95,5 +95,28 @@ if (sessionStorage.getItem('ghost_auth') !== 'ok') {
   <script src="js/local_storage_manager.js"></script>
   <script src="js/game_manager.js"></script>
   <script src="js/application.js"></script>
+  <script>
+  /* Ajuste de paisagem: reduz o tabuleiro para caber inteiro na tela na horizontal. */
+  (function () {
+    var raiz = document.documentElement;
+    var container = document.querySelector('.container');
+    if (!container) return;
+    function ajustar() {
+      var paisagem = window.innerWidth > window.innerHeight;
+      raiz.classList.toggle('ghost-landscape', paisagem);
+      raiz.classList.toggle('ghost-portrait', !paisagem);
+      container.style.zoom = '';
+      if (!paisagem) return;
+      container.style.zoom = '1';
+      var r = container.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      var escala = Math.min((window.innerWidth - 10) / r.width, (window.innerHeight - 6) / r.height);
+      container.style.zoom = String(Math.max(0.3, Math.min(1, escala)));
+    }
+    window.addEventListener('resize', ajustar);
+    window.addEventListener('orientationchange', function () { setTimeout(ajustar, 120); setTimeout(ajustar, 350); });
+    ajustar();
+  })();
+  </script>
 </body>
 </html>

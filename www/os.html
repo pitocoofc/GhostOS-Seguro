@@ -2,13 +2,15 @@
 <head>  
     <meta charset="UTF-8">  
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">  
-    <title>WebOS - Future</title>  
+    <title>WebOS - Future</title>
+    <script src="ghost-orientation.js"></script>  
     <style>  
         * { box-sizing: border-box; outline: none; }  
-        body, html { margin: 0; padding: 0; height: 100vh; background: #000; font-family: 'Segoe UI', sans-serif; overflow: hidden; color: #fff; }  /* --- NOVO: STATUS BAR --- */  
+        body, html { margin: 0; padding: 0; height: 100vh; height: 100dvh; background: #000; font-family: 'Segoe UI', sans-serif; overflow: hidden; color: #fff; }  /* --- NOVO: STATUS BAR --- */  
+:root { --taskbar-h: 65px; }
 #status-bar {
     position: fixed; top: 0; left: 0; width: 100%; height: 25px;
-    background: rgba(0,0,0,0.3); backdrop-filter: blur(10px);
+    background: rgba(0,0,0,0.3); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
     display: flex; justify-content: space-between; align-items: center;
     padding: 0 15px; font-size: 12px; font-weight: bold; z-index: 600;
     cursor: pointer; font-variant-numeric: tabular-nums;
@@ -163,7 +165,7 @@
     #date { font-size: 18px; margin-top: -10px; opacity: 0.8; }  
     .unlock-btn {  
         width: 70px; height: 70px; background: rgba(255,255,255,0.2);  
-        backdrop-filter: blur(10px); border-radius: 50%; border: 1px solid rgba(255,255,255,0.4);  
+        backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-radius: 50%; border: 1px solid rgba(255,255,255,0.4);  
         display: flex; align-items: center; justify-content: center;  
         cursor: pointer; animation: pulse-white 2s infinite;  
     }  
@@ -173,14 +175,14 @@
     #top-launcher {  
         position: fixed; top: 35px; right: 15px; z-index: 460;  
         width: 45px; height: 45px; background: rgba(255,255,255,0.1);  
-        backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.2);  
+        backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.2);  
         border-radius: 12px; display: none; align-items: center; justify-content: center;  
         cursor: pointer; font-size: 20px; transition: 0.3s;  
     }  
 
     /* --- FASE 3: Desktop --- */  
     #main-desktop {  
-        height: 100vh; display: flex; flex-direction: column;  
+        height: 100vh; height: 100dvh; display: flex; flex-direction: column;  
         background: url('https://w.wallhaven.cc/full/2e/wallhaven-2exm9y.jpg') no-repeat center center;  
         background-size: cover;  
     }  
@@ -192,7 +194,7 @@
         display: grid; grid-template-columns: repeat(3, 1fr); gap: 25px;  
         padding: 80px 20px 40px; width: 100%; max-width: 450px; margin: 0 auto;  
         opacity: 0; transform: translateY(100px);  
-        transition: all 0.8s cubic-bezier(0.16, 1, 0.3, 1);  
+        transition: transform 0.8s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1);  
     }  
     #app-grid.show { opacity: 1; transform: translateY(0); }  
 
@@ -202,7 +204,7 @@
     /* MODIFICADO: Mantém o quadrado idêntico */
     .app-icon-box {  
         width: 75px; height: 75px; background: rgba(255,255,255,0.1);  
-        backdrop-filter: blur(10px); border-radius: 18px; border: 1px solid rgba(255,255,255,0.2);  
+        backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-radius: 18px; border: 1px solid rgba(255,255,255,0.2);  
         display: flex; align-items: center; justify-content: center; font-size: 30px;  
         overflow: hidden; /* Garante que nada saia do limite do card */
     }  
@@ -224,10 +226,10 @@
         flex-direction: column; overflow: hidden; z-index: 100;  
         box-shadow: 0 20px 40px rgba(0,0,0,0.6);  
         top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.9);  
-        transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);  
+        transition: left 0.3s cubic-bezier(0.16, 1, 0.3, 1), top 0.3s cubic-bezier(0.16, 1, 0.3, 1), width 0.3s cubic-bezier(0.16, 1, 0.3, 1), height 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-radius 0.3s cubic-bezier(0.16, 1, 0.3, 1); /* abrir/fechar usa Web Animations (transform/opacity) */  
     }  
     .window.open { display: flex; transform: translate(-50%, -50%) scale(1); }  
-    .window.maximized { width: 100%; height: calc(100vh - 65px); border-radius: 0; top: 0; left: 0; transform: none; }  
+    .window.maximized { width: 100%; height: calc(100vh - var(--taskbar-h, 65px)); height: calc(100dvh - var(--taskbar-h, 65px)); border-radius: 0; top: 0; left: 0; transform: none; }  
 
     .win-header { background: #222; padding: 12px; display: flex; justify-content: space-between; align-items: center; }  
     .win-controls { display: flex; gap: 10px; }  
@@ -240,8 +242,8 @@
 
     /* --- BARRA LATERAL (DRAWER) --- */  
     #drawer {  
-        position: fixed; left: -100%; top: 0; width: 100%; height: calc(100vh - 65px);  
-        background: rgba(0,0,0,0.92); backdrop-filter: blur(25px); z-index: 470;  
+        position: fixed; left: -100%; top: 0; width: 100%; height: calc(100vh - var(--taskbar-h, 65px)); height: calc(100dvh - var(--taskbar-h, 65px));  
+        background: rgba(0,0,0,0.92); backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px); z-index: 470;  
         transition: left 0.5s cubic-bezier(0.16, 1, 0.3, 1);  
         padding: 60px 20px 40px;  
     }  
@@ -252,7 +254,7 @@
 
     /* --- TASKBAR --- */  
     #taskbar {  
-        height: 65px; background: rgba(0,0,0,0.7); backdrop-filter: blur(20px);  
+        height: var(--taskbar-h, 65px); background: rgba(0,0,0,0.7); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);  
         margin-top: auto; display: flex; align-items: center; justify-content: center; gap: 50px;  
         border-top: 1px solid rgba(255,255,255,0.1); z-index: 450;  
     }  
@@ -285,9 +287,9 @@
         bottom: -110%; 
         left: 0;
         width: 100%;
-        height: 100vh;
+        height: 100vh; height: 100dvh;
         background: rgba(0, 0, 0, 0.85);
-        backdrop-filter: blur(20px);
+        backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
         z-index: 800; 
         transition: bottom 0.5s cubic-bezier(0.16, 1, 0.3, 1);
         display: flex;
@@ -361,7 +363,7 @@
         
         /* Animação de entrada suave */
         animation: toastIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        transition: all 0.3s ease;
+        transition: opacity 0.3s ease, transform 0.3s ease;
     }
 
     .toast.hide {
@@ -446,6 +448,7 @@
     background: rgba(255, 255, 255, 0.6);
     border-radius: 10px;
     backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
     transition: transform 0.2s, background 0.2s;
 }
 
@@ -462,7 +465,7 @@
     backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
     color: #fff; padding: 12px 24px; border-radius: 30px; font-size: 13px; font-weight: 600;
     letter-spacing: 0.5px; box-shadow: 0 10px 30px rgba(0,0,0,0.8), 0 0 15px rgba(59, 130, 246, 0.3);
-    z-index: 999999; opacity: 0; transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+    z-index: 999999; opacity: 0; transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.6s;
     pointer-events: none; display: flex; align-items: center; gap: 10px;
 }
 #sleep-warning.show { transform: translateX(-50%) translateY(0); opacity: 1; }
@@ -490,14 +493,14 @@
 
 .ss-ghost-text {
     display: inline-block; opacity: 0; transform: translateX(30px);
-    transition: all 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+    transition: transform 1.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 1.2s;
 }
 .ss-ghost-text.show { opacity: 1; transform: translateX(0); }
 
 .ss-sub-text {
     font-size: 22px; font-weight: 300; letter-spacing: 12px; color: #3b82f6;
     margin-top: -10px; opacity: 0; transform: translateY(15px);
-    transition: all 1s cubic-bezier(0.16, 1, 0.3, 1);
+    transition: transform 1s cubic-bezier(0.16, 1, 0.3, 1), opacity 1s;
     text-shadow: 0 0 10px rgba(59, 130, 246, 0.8);
 }
 .ss-sub-text.show { opacity: 1; transform: translateY(0); }
@@ -539,7 +542,7 @@
 #taskbar{background:transparent;backdrop-filter:none;border:none}
 
 
-#quick-panel{top:0!important;height:100vh;padding:52px 16px 24px;gap:14px;border-radius:0;
+#quick-panel{top:0!important;height:100vh;height:100dvh;padding:52px 16px 24px;gap:14px;border-radius:0;
   background:rgba(8,8,14,.5);backdrop-filter:blur(50px) saturate(1.8);-webkit-backdrop-filter:blur(50px) saturate(1.8);
   opacity:0;pointer-events:none;transform:translateY(-24px) scale(.97);
   transition:opacity .3s,transform .4s cubic-bezier(.16,1,.3,1)}
@@ -616,6 +619,59 @@ body.app-open #app-grid.show{transform:scale(.9);opacity:.35}
 @keyframes bootTag{from{opacity:0}to{opacity:.45}}
 #lock-screen.lock-in{animation:lockIn 1s cubic-bezier(.16,1,.3,1) both}
 @keyframes lockIn{from{scale:1.12;opacity:0}to{scale:1;opacity:1}}
+
+/* ===== PAISAGEM: o layout muda quando o celular vira ===== */
+html.ghost-landscape { --taskbar-h: 46px; }
+html.ghost-landscape #taskbar { height: var(--taskbar-h); gap: 64px; }
+html.ghost-landscape .nav-btn { font-size: 18px; }
+html.ghost-landscape #app-grid { flex: 1 1 auto; grid-template-columns: repeat(5, 1fr); max-width: 880px; align-content: center; gap: 8px 14px; padding: 30px 18px 6px; }
+html.ghost-landscape .app-icon-box { width: 52px; height: 52px; border-radius: 15px; font-size: 22px; }
+html.ghost-landscape .app-icon-box img { width: 26px; height: 26px; }
+html.ghost-landscape .app-card { gap: 5px; }
+html.ghost-landscape .app-card span { font-size: 10px; }
+html.ghost-landscape #icon-day-num { font-size: 20px; margin-top: 0; }
+html.ghost-landscape #icon-day-name { font-size: 8px; margin-top: 0; }
+html.ghost-landscape #top-launcher { top: 30px; right: 12px; width: 38px; height: 38px; font-size: 17px; }
+html.ghost-landscape .window { width: 94%; height: 92%; }
+html.ghost-landscape .window.maximized { width: 100%; height: calc(100vh - var(--taskbar-h)); height: calc(100dvh - var(--taskbar-h)); }
+html.ghost-landscape #drawer { width: min(420px, 62vw); padding: 34px 16px 16px; }
+html.ghost-landscape #drawer-list { grid-template-columns: repeat(4, 1fr) !important; gap: 10px !important; }
+html.ghost-landscape .search-box { padding: 10px 12px; font-size: 14px; }
+html.ghost-landscape #recents-screen { padding: 14px 20px; }
+html.ghost-landscape .recents-header { margin-bottom: 10px; }
+html.ghost-landscape .recents-container { grid-template-columns: repeat(5, 1fr); gap: 10px 16px; padding: 6px 10px 14px; }
+html.ghost-landscape .recents-container .app-icon-box { width: 48px; height: 48px; }
+html.ghost-landscape #quick-panel { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-content: start; align-items: start; gap: 8px 14px; padding: 28px 16px 6px; }
+html.ghost-landscape #quick-panel > * { width: auto; max-width: none; margin: 0; }
+html.ghost-landscape #quick-panel .cc-head { grid-column: 1 / -1; }
+html.ghost-landscape #quick-panel .cc-top { grid-column: 1; height: 112px; }
+html.ghost-landscape #quick-panel .cc-grid { grid-column: 2; grid-row: 2 / span 2; grid-template-columns: repeat(4, 1fr); gap: 6px; align-content: center; padding: 0; }
+html.ghost-landscape #quick-panel .t .c { width: 36px; margin: 0 auto; }
+html.ghost-landscape #quick-panel .t p { font-size: 9px; }
+html.ghost-landscape #quick-panel #panel-ad-banner { grid-column: 1; }
+html.ghost-landscape #quick-panel .qs-handle { grid-column: 1 / -1; }
+html.ghost-landscape #qp-time { font-size: 34px !important; }
+html.ghost-landscape #quick-panel .qs-news { padding: 8px 12px; }
+html.ghost-landscape #notif-panel { padding: 28px 16px 6px; gap: 8px; }
+html.ghost-landscape #notif-panel > * { max-width: 720px; }
+html.ghost-landscape #np-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-content: start; }
+html.ghost-landscape .np-title { font-size: 22px; }
+html.ghost-landscape #lock-screen { padding: 24px 0; }
+html.ghost-landscape #clock { font-size: 52px; }
+html.ghost-landscape #date { font-size: 14px; margin-top: -4px; }
+html.ghost-landscape .unlock-btn { width: 56px; height: 56px; }
+html.ghost-landscape #notification-container { top: 28px; }
+html.ghost-landscape #update-panel { height: 92% !important; width: min(620px, 94%) !important; left: 50% !important; transform: translateX(-50%); border-radius: 14px 14px 0 0; }
+html.ghost-landscape .boot-logo { width: 96px; height: 96px; }
+html.ghost-landscape .boot-name { margin-top: 18px; font-size: 20px; }
+html.ghost-landscape .boot-tag { bottom: 18px; }
+
+/* ===== JOGO EM TELA CHEIA (janela do OS) ===== */
+#app-window.game-fullscreen { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; top: 0; left: 0; margin: 0; transform: none; border-radius: 0; z-index: 10001; }
+#app-window.game-fullscreen .win-header { display: none; }
+#app-window.game-fullscreen .win-body { background: #000; }
+#app-window.game-fullscreen iframe { display: block; width: 100%; height: 100%; }
+body.game-fullscreen #status-bar, body.game-fullscreen #taskbar, body.game-fullscreen #gesture-bar, body.game-fullscreen #top-launcher, body.game-fullscreen #notification-container { display: none !important; }
 </style>
 
 </head>  
@@ -848,7 +904,7 @@ body.app-open #app-grid.show{transform:scale(.9);opacity:.35}
                 <button class="win-btn win-close" onclick="closeApp()"></button>  
             </div>  
         </div>  
-        <div class="win-body"><iframe id="win-frame" src=""></iframe></div>  
+        <div class="win-body"><iframe id="win-frame" src="" allow="fullscreen"></iframe></div>  
     </div>  
 
     <div id="taskbar">  
@@ -866,7 +922,7 @@ left:0;
 width:100%;
 height:70%;
 background:rgba(0,0,0,0.95);
-backdrop-filter:blur(20px);
+backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
 z-index:9999;
 transition:0.5s;
 padding:20px;
@@ -908,7 +964,7 @@ color:#fff;
 <!-- MODAL ESTILO ANDROID: INFORMAÇÃO DA APLICAÇÃO -->
 <div id="app-info-modal" style="
     position: fixed; top: 0; left: 0; width: 100%; height: 100vh;
-    background: rgba(0,0,0,0.7); backdrop-filter: blur(10px);
+    background: rgba(0,0,0,0.7); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
     z-index: 99999; display: none; align-items: center; justify-content: center;
 ">
     <div style="
@@ -1455,12 +1511,48 @@ function openApp(name, url) {
 
 function closeApp() {
     const win = document.getElementById('app-window');
+    if (win.classList.contains('game-fullscreen')) {
+        win.classList.remove('game-fullscreen');
+        document.body.classList.remove('game-fullscreen');
+    }
     win.classList.remove('open');
     win.classList.remove('maximized');
     document.getElementById('status-bar').classList.remove('solid');
     document.getElementById('status-app').innerText = '';
     setTimeout(() => { document.getElementById('win-frame').src = ''; }, 300);
 }
+
+// Jogo em tela cheia: o hub de jogos (jogos.html) pede isso quando o celular está na horizontal.
+let jogoFsAntesMax = false;
+function setGameFullscreen(active) {
+    const win = document.getElementById('app-window');
+    if (!win) return;
+    if (active) {
+        if (!win.classList.contains('open') || win.classList.contains('game-fullscreen')) return;
+        jogoFsAntesMax = win.classList.contains('maximized');
+        win.classList.remove('maximized');
+        win.classList.add('game-fullscreen');
+        document.body.classList.add('game-fullscreen');
+        document.getElementById('status-bar').classList.remove('solid');
+    } else {
+        if (!win.classList.contains('game-fullscreen')) return;
+        win.classList.remove('game-fullscreen');
+        document.body.classList.remove('game-fullscreen');
+        if (jogoFsAntesMax) {
+            win.classList.add('maximized');
+            document.getElementById('status-bar').classList.add('solid');
+        }
+    }
+}
+
+window.addEventListener('message', (event) => {
+    if (!isTrustedMessage(event) || event.data.type !== 'GAME_FULLSCREEN') return;
+    const frame = document.getElementById('win-frame');
+    if (!frame || event.source !== frame.contentWindow) return;
+    const src = frame.getAttribute('src') || '';
+    if (!/(^|\/)jogos\.html(?:[?#]|$)/.test(src)) return;
+    setGameFullscreen(!!event.data.value);
+});
 
 function toggleMaximize() {
     const maxed = document.getElementById('app-window').classList.toggle('maximized');

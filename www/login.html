@@ -8,7 +8,7 @@
         * { box-sizing: border-box; }
         body {
             background: #050505; color: #fff; margin: 0;
-            height: 100vh; display: flex; align-items: center; justify-content: center;
+            height: 100vh; height: 100dvh; display: flex; align-items: center; justify-content: center;
             font-family: 'Consolas', 'Monaco', monospace; overflow: hidden;
             user-select: none;
         }
@@ -115,6 +115,14 @@
 .xsl-val{width:30px;font-size:14px;color:#3b82f6;margin-top:14px}
 .xsel{background:#111;color:#fff;border:1px solid #333;padding:10px;width:100%;font-family:monospace;margin-top:10px}
 
+        /* Celular na horizontal (paisagem): telas mais largas e rolagem se o teclado abrir */
+        @media (orientation: landscape) {
+            body { align-items: flex-start; padding: 8px 0; overflow-y: auto; }
+            .screen { max-width: 560px; }
+            #log-container { font-size: 11px; line-height: 1.5; }
+            input { margin-top: 10px; padding: 6px; font-size: 16px; }
+            .menu-btn { padding: 8px; margin-top: 6px; }
+        }
     </style>
 </head>
 <body>

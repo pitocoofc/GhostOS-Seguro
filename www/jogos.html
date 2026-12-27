@@ -8,8 +8,9 @@ if (sessionStorage.getItem('ghost_auth') !== 'ok') {
 }
 </script>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>GhostOS - Jogos</title>
+    <script src="ghost-orientation.js"></script>
     <style>
         * { box-sizing: border-box; font-family: 'Consolas', monospace; }
         body { background: #000; color: #3b82f6; margin: 0; padding: 20px; min-height: 100vh; }
@@ -37,9 +38,21 @@ if (sessionStorage.getItem('ghost_auth') !== 'ok') {
 
         #viewport {
             display: none; position: fixed; inset: 0; background: #000; z-index: 999;
-            flex-direction: column;
+            flex-direction: column; height: 100vh; height: 100dvh;
         }
         iframe { flex: 1 1 auto; width: 100%; min-height: 0; border: none; background: #000; }
+
+        /* Jogo em tela cheia: celular na horizontal (paisagem) com jogo aberto. */
+        html.jogo-cheia .close-bar { display: none; }
+        html.jogo-cheia #viewport { height: 100vh; height: 100dvh; }
+
+        @media (orientation: landscape) {
+            body { padding: 10px 14px; }
+            #hub-title { margin-bottom: 8px; }
+            .grid { grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)); gap: 10px; }
+            .game-btn { padding: 10px 8px; }
+            .game-btn .icon { font-size: 22px; }
+        }
         .close-bar {
             align-self: flex-end; flex: 0 0 auto;
             margin: calc(6px + env(safe-area-inset-top, 0px)) calc(8px + env(safe-area-inset-right, 0px)) 6px;
@@ -99,20 +112,73 @@ if (sessionStorage.getItem('ghost_auth') !== 'ok') {
             });
         }
 
+        let jogoAberto = false;
+
+        function emPaisagem() {
+            if (window.GhostOrientation) return GhostOrientation.isLandscape();
+            return window.innerWidth > window.innerHeight;
+        }
+
+        function avisarPai(cheia) {
+            if (window.parent && window.parent !== window) {
+                try {
+                    window.parent.postMessage({ type: 'GAME_FULLSCREEN', value: !!cheia }, window.location.origin);
+                } catch (e) {}
+            }
+        }
+
+        function entrarTelaCheia() {
+            try {
+                const el = document.documentElement;
+                if (document.fullscreenElement || !el.requestFullscreen) return;
+                const p = el.requestFullscreen({ navigationUI: 'hide' });
+                if (p && p.catch) p.catch(function () {});
+            } catch (e) {}
+        }
+
+        function sairTelaCheia() {
+            try {
+                if (!document.fullscreenElement || !document.exitFullscreen) return;
+                const p = document.exitFullscreen();
+                if (p && p.catch) p.catch(function () {});
+            } catch (e) {}
+        }
+
+        // Com jogo aberto e celular virado (paisagem): tela toda, sem barra.
+        // Ao voltar para retrato, tudo volta ao normal.
+        function aplicarTelaCheia() {
+            const cheia = jogoAberto && emPaisagem();
+            document.documentElement.classList.toggle('jogo-cheia', cheia);
+            avisarPai(cheia);
+            if (cheia) entrarTelaCheia();
+            else sairTelaCheia();
+        }
+
         function launch(url) {
             const view = document.getElementById('viewport');
             const frame = document.getElementById('frame');
             frame.src = url;
             view.style.display = 'flex';
+            jogoAberto = true;
+            aplicarTelaCheia();
         }
 
         function closeGame() {
+            jogoAberto = false;
+            aplicarTelaCheia();
             document.getElementById('viewport').style.display = 'none';
             document.getElementById('frame').src = '';
         }
 
         window.addEventListener('keydown', function (e) {
             if (e.key === 'Escape') closeGame();
+        });
+
+        if (window.GhostOrientation && GhostOrientation.onChange) {
+            GhostOrientation.onChange(aplicarTelaCheia);
+        }
+        window.addEventListener('orientationchange', function () {
+            setTimeout(aplicarTelaCheia, 150);
         });
 
         initHub();

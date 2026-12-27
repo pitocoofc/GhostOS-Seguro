@@ -124,6 +124,23 @@ if (sessionStorage.getItem('ghost_auth') !== 'ok') {
     .hint { display: none; }
     .wrap { height: calc(100vh - 126px); }
   }
+
+  /* Celular na horizontal (paisagem): HUD à esquerda e tabuleiro alto no centro */
+  @media (orientation: landscape) {
+    .app { display: grid; grid-template-columns: 150px auto; grid-template-rows: 1fr; align-items: center; justify-content: center; gap: 12px; padding: 8px 14px; }
+    .hud { width: 150px; max-width: 150px; grid-template-columns: 1fr 1fr; gap: 4px; align-content: center; }
+    .stat { padding: 4px 7px; }
+    .stat span { font-size: 8px; letter-spacing: 1px; }
+    .stat b { font-size: 14px; }
+    .icon-btns { grid-column: 1 / -1; }
+    .icon-btn { flex: 1; width: auto; height: 30px; }
+    .wrap { height: min(calc(100dvh - 16px), 640px); max-width: none; margin: 0; }
+    .overlay { gap: 7px; padding: 10px; }
+    .ov-title { font-size: 18px; letter-spacing: 2px; }
+    .ov-sub { font-size: 10px; line-height: 1.45; }
+    .btn { padding: 8px 18px; font-size: 11px; }
+    .hint { display: none; }
+  }
 </style>
 </head>
 <body>

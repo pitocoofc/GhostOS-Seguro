@@ -165,6 +165,24 @@ if (sessionStorage.getItem('ghost_auth') !== 'ok') {
     .board-wrap { height: min(560px, calc(100vh - 178px), calc((100vw - 108px) * 2)); }
     .tbtn small { display: none; }
   }
+
+  /* Celular na horizontal (paisagem): HUD à esquerda, tabuleiro no centro, controles à direita */
+  @media (orientation: landscape) {
+    .app { display: grid; grid-template-columns: 140px auto 160px; grid-template-rows: 1fr; align-items: center; justify-content: center; gap: 10px; padding: 6px 10px; }
+    .hud { width: 140px; max-width: 140px; display: flex; flex-direction: column; gap: 4px; align-self: center; }
+    .hud .stat { flex-direction: row; justify-content: space-between; align-items: center; padding: 4px 8px; }
+    .hud .stat span { font-size: 8px; letter-spacing: 1px; }
+    .hud .stat b { font-size: 15px; }
+    .icon-btns { width: 100%; }
+    .icon-btn { flex: 1; width: auto; height: 30px; }
+    .stage { gap: 8px; align-items: center; }
+    .board-wrap { height: min(calc(100dvh - 14px), 600px); }
+    .panel { width: 84px; gap: 4px; }
+    .keys { display: none; }
+    .touch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 160px; max-width: 160px; }
+    .tbtn { height: 40px; max-width: none; }
+    .tbtn small { display: none; }
+  }
 </style>
 </head>
 <body>
